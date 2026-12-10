@@ -24,15 +24,20 @@ open source. See `README.md` and `docs/adr/0006-free-course-closed-core.md`.
 ## Repository Map
 
 ```
+db/              # SQL migrations, seeds, queries and examples
 docs/
 ├── discovery/   # problem, scope, KPIs, domain model, delta specs
 ├── specs/       # executable specs, OpenAPI, Zod contracts
+├── architecture/# phase 03 documents (AI boundary, data, migrations, APIs, RAG)
 ├── adr/         # architecture decision records
-└── context/     # repo map and canonical examples
+├── audit/       # consolidated audits
+├── context/     # repo map and canonical examples
+└── legal/       # Terms, Privacy, Trademark drafts
 src/
-├── contracts/   # Zod schemas (shared types)
-└── domain/      # pure domain logic
-tests/           # unit and property tests
+├── contracts/   # Zod schemas (shared types: enrollment, events)
+├── domain/      # pure domain logic
+└── mcp/         # MCP tool catalog
+tests/           # unit, property and contract tests
 ```
 
 ## Commands
@@ -95,8 +100,19 @@ npm run build
 - [ ] Docs updated
 - [ ] Atomic commit
 
+## Quality Gates
+
+- No process is "done" without evidence: a committed test, plan, URL or command output.
+- Every phase exits with an independent audit (`docs/quality/QUALITY-SYSTEM.md`).
+- Stop the line on any BLOCKER or unmitigated MAJOR.
+- Never mark "Verified" what is only designed or planned; use "Draft" and record the deferral.
+- Inspectors are read-only and adversarial; the author never audits their own work.
+- Run `./db/verify.sh` for database changes.
+
 ## Key Documents
 
+- `docs/quality/QUALITY-SYSTEM.md` and `docs/quality/PHASE-EXIT-CHECKLIST.md` — quality gates
+- `docs/audit/` — past audits and remediation logs
 - `docs/discovery/01.4-domain-model.md` — bounded contexts and invariants
 - `docs/specs/02.1-executable-spec.md` — enrollment slice
 - `docs/specs/02.2-contracts-and-schemas.md` — versioning policy

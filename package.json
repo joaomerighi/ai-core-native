@@ -10,16 +10,26 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "contracts:lint": "redocly lint docs/specs/openapi.yaml",
+    "contracts:bundle": "redocly bundle docs/specs/openapi.yaml -o dist/openapi.json",
+    "contracts:types": "openapi-typescript docs/specs/openapi.yaml -o src/contracts/generated/api.d.ts",
+    "contracts:mock": "prism mock docs/specs/openapi.yaml -p 4010",
+    "design:og": "node scripts/render-og.mjs"
   },
   "dependencies": {
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@redocly/cli": "^2.90.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@stoplight/prism-cli": "^5.16.0",
     "@types/node": "^26.6.12",
     "fast-check": "^4.11.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

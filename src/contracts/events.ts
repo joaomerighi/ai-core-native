@@ -141,7 +141,7 @@ export const CertificateIssued = eventSchema(
     .object({
       certificateId: z.string().min(1),
       enrollmentId: EnrollmentId,
-      courseVersionId: ContentVersionId,
+      contentVersionId: ContentVersionId,
     })
     .strict(),
 );

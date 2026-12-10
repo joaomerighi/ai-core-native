@@ -2,8 +2,8 @@
  * Enrollment slice V1 contracts.
  *
  * Source of truth for request/response types (see `02.1-executable-spec.md`).
- * These schemas live under `docs/specs` until the app scaffold exists; they
- * then move to `packages/contracts` unchanged.
+ * This file is the canonical shared contract. Documentation references it;
+ * never duplicate it under `docs/`.
  */
 import { z } from 'zod';
 

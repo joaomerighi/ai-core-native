@@ -81,7 +81,7 @@ const EXAMPLES: Record<EventType, unknown> = {
     ...base,
     eventType: 'GateApproved',
     aggregateType: 'Gate',
-    aggregateId: 'p03_4',
+    aggregateId: `${enrollmentId}:p03_4`,
     data: {
       enrollmentId,
       missionId: 'p03_4',
@@ -104,7 +104,7 @@ const EXAMPLES: Record<EventType, unknown> = {
     data: {
       certificateId: 'crt_01JABCDEFGHJKMNPQRSTVWXYZ6',
       enrollmentId,
-      courseVersionId: contentVersionId,
+      contentVersionId,
     },
   },
 };
@@ -141,7 +141,7 @@ describe('domain events', () => {
       ...base,
       eventType: 'GateApproved',
       aggregateType: 'Gate',
-      aggregateId: 'p03_4',
+      aggregateId: `${enrollmentId}:p03_4`,
       data: {
         enrollmentId,
         missionId: 'p03_4',

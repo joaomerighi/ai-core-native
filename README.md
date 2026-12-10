@@ -40,9 +40,17 @@ The private material is never committed to a public repository.
 ## Repository Map
 
 ```
+db/              # SQL migrations, seeds and query examples
 docs/
 ├── discovery/   # problem, scope, KPIs and domain model
-└── specs/       # executable specs, OpenAPI contract and Zod schemas
+├── specs/       # executable specs, OpenAPI contract and Zod schemas
+├── architecture/# AI boundary, data model, migrations, APIs, RAG
+├── adr/         # architecture decision records
+├── audit/       # consolidated audits
+├── context/     # agent context pack
+└── legal/       # Terms, Privacy Policy, Trademark (drafts)
+src/             # contracts, pure domain logic and MCP tool catalog
+tests/           # unit, property and contract tests
 ```
 
 Key documents:

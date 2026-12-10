@@ -11,30 +11,51 @@ how the pieces connect.
 formacao-ai-native/
 ├── AGENTS.md
 ├── README.md
-├── package.json
-├── tsconfig.json
+├── LICENSE / NOTICE
+├── package.json / package-lock.json
+├── tsconfig.json / tsconfig.build.json
 ├── biome.json
+├── .github/workflows/ci.yml
+├── db/
+│   ├── migrations/0001..0006 + README.md
+│   ├── seeds/dev.sql
+│   ├── queries/critical.sql
+│   ├── tests/invariants.sql
+│   ├── explain/2026-12-10.txt
+│   ├── examples/{expand-contract,rag}/
+│   └── verify.sh
 ├── docs/
 │   ├── discovery/
+│   │   ├── 01.1-problem-pain-jtbd.md
+│   │   ├── 01.2-feasibility-regulatory-risk.md
 │   │   ├── 01.3-scope-kpis.md
 │   │   ├── 01.3-scope-kpis.delta-free-course-closed-core.md
-│   │   └── 01.4-domain-model.md
+│   │   ├── 01.4-domain-model.md
+│   │   └── archive/01.3-scope-kpis.v0.md
 │   ├── specs/
 │   │   ├── 02.1-executable-spec.md
 │   │   ├── 02.2-contracts-and-schemas.md
-│   │   ├── openapi.yaml
-│   │   └── contracts/enrollment.ts
-│   ├── adr/
-│   │   └── 0001..0007
-│   └── context/
-│       ├── repo-map.md
-│       └── canonical-examples.md
+│   │   └── openapi.yaml
+│   ├── architecture/   # 03.1 .. 03.5
+│   ├── adr/            # 0001 .. 0009
+│   ├── audit/          # consolidated audits
+│   ├── quality/        # quality system and exit checklist
+│   ├── context/        # repo map, canonical examples, 02.4
+│   ├── design/         # design system, tokens guide and assets
+│   └── legal/          # Terms, Privacy, Trademark drafts
 ├── src/
-│   ├── contracts/enrollment.ts
+│   ├── contracts/{enrollment,events}.ts
+│   ├── contracts/generated/api.d.ts   # generated from OpenAPI
+│   ├── design/{tokens.json,tokens.ts,contrast.ts}
 │   ├── domain/progress.ts
+│   ├── mcp/tools.ts
 │   └── index.ts
 └── tests/
-    └── progress.test.ts
+    ├── progress.test.ts
+    ├── events.test.ts
+    ├── mcp-tools.test.ts
+    ├── contracts.test.ts
+    └── design-tokens.test.ts
 ```
 
 ## Planned Structure (modular monolith)
@@ -73,7 +94,7 @@ Browser (React) ──HTTP/JWT──► Hono API ──► Postgres
 - **Postgres** is the single source of truth.
 - **Outbox** guarantees events are published when state changes.
 - **Worker** relays events and runs async jobs (emails, evals, certificate issuance).
-- **External services:** Neon (Postgres), Cloud Run (API), Auth.js (OIDC), Stripe (payments), LLM gateway.
+- **External services:** Neon (Postgres), Cloud Run (API), Auth.js (OIDC), Stripe (future paid products), LLM gateway.
 
 ## Where Things Live
 
@@ -82,7 +103,11 @@ Browser (React) ──HTTP/JWT──► Hono API ──► Postgres
 | Product decisions | `docs/discovery` |
 | API contracts | `docs/specs` |
 | Architecture decisions | `docs/adr` |
+| Architecture documents | `docs/architecture` |
 | Agent instructions | `AGENTS.md` |
+| Audit reports | `docs/audit` |
+| Legal drafts | `docs/legal` |
 | Shared types | `src/contracts` (later `packages/contracts`) |
 | Pure logic | `src/domain` (later `packages/domain`) |
+| Database | `db` (later `packages/db`) |
 | Tests | `tests` (later colocated per package) |
