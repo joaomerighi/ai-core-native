@@ -128,7 +128,7 @@ export const ErrorResponse = z
       .object({
         code: ErrorCode,
         message: z.string(),
-        details: z.record(z.unknown()).optional(),
+        details: z.record(z.string(), z.unknown()).optional(),
         requestId: z.string(),
       })
       .strict(),
@@ -152,18 +152,8 @@ export const ERROR_STATUS: Record<z.infer<typeof ErrorCode>, number> = {
 };
 
 // ---------------------------------------------------------------------------
-// Derived values (pure, property-tested)
+// Inferred types
 // ---------------------------------------------------------------------------
-
-/**
- * Percent of approved mandatory gates.
- * Guarantees 0 <= percent <= 100 (INV-11) even with inconsistent inputs.
- */
-export function progressPercent(approved: number, mandatory: number): number {
-  if (mandatory <= 0) return 100;
-  const ratio = Math.min(approved, mandatory) / mandatory;
-  return Math.max(0, Math.min(100, Math.floor(ratio * 100)));
-}
 
 export type CreateEnrollmentRequest = z.infer<typeof CreateEnrollmentRequest>;
 export type EnrollmentResponse = z.infer<typeof EnrollmentResponse>;
