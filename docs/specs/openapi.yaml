@@ -335,7 +335,7 @@ components:
           description: Progress is private and must not be cached by shared proxies.
           schema:
             type: string
-          example: private, no-store
+          example: private, no-cache
       content:
         application/json:
           schema:
