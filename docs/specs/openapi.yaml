@@ -7,7 +7,7 @@ info:
     Contract for the first executable slice of the AI-Native Course platform:
     creating an enrollment and reading its derived progress.
 
-    Source of truth for types: Zod schemas in `docs/specs/contracts/enrollment.ts`.
+    Source of truth for types: Zod schemas in `src/contracts/enrollment.ts`.
     This document describes the HTTP surface and is validated in CI (see 02.2).
   contact:
     name: Core AI-Native
@@ -318,6 +318,15 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Enrollment'
+          examples:
+            created:
+              value:
+                id: enr_01JABCDEFGHJKMNPQRSTVWXYZ1
+                studentId: usr_01JABCDEFGHJKMNPQRSTVWXYZ2
+                cohortId: coh_01JABCDEFGHJKMNPQRSTVWXYZ0
+                contentVersionId: cv_01JABCDEFGHJKMNPQRSTVWXYZ3
+                state: Active
+                startedAt: '2026-12-10T17:30:00Z'
 
     EnrollmentReplayed:
       description: Idempotent replay of the same key and body.
@@ -340,6 +349,33 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ProgressResponse'
+          examples:
+            progress:
+              value:
+                enrollmentId: enr_01JABCDEFGHJKMNPQRSTVWXYZ1
+                state: Active
+                contentVersionId: cv_01JABCDEFGHJKMNPQRSTVWXYZ3
+                progress:
+                  mandatoryGates: 45
+                  approvedGates: 12
+                  percent: 26
+                  byTier:
+                    - tier: 1
+                      approved: 8
+                      total: 15
+                    - tier: 2
+                      approved: 4
+                      total: 16
+                    - tier: 3
+                      approved: 0
+                      total: 14
+                  missions:
+                    - missionId: p01_1
+                      code: '01.1'
+                      title: 'Problem, Pain & JTBD'
+                      tier: 1
+                      gateState: Approved
+                updatedAt: '2026-12-10T17:35:00Z'
 
     NotModified:
       description: ETag matched; no body.
