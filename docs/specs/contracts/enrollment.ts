@@ -1,0 +1,171 @@
+/**
+ * Enrollment slice V1 contracts.
+ *
+ * Source of truth for request/response types (see `02.1-executable-spec.md`).
+ * These schemas live under `docs/specs` until the app scaffold exists; they
+ * then move to `packages/contracts` unchanged.
+ */
+import { z } from 'zod';
+
+const prefixedId = (prefix: string) =>
+  z.string().regex(new RegExp(`^${prefix}_[0-9A-HJKMNP-TV-Z]{26}$`));
+
+// ---------------------------------------------------------------------------
+// Identifiers
+// ---------------------------------------------------------------------------
+
+export const CohortId = prefixedId('coh').brand<'CohortId'>();
+export const EnrollmentId = prefixedId('enr').brand<'EnrollmentId'>();
+export const UserId = prefixedId('usr').brand<'UserId'>();
+export const ContentVersionId = prefixedId('cv').brand<'ContentVersionId'>();
+
+export const IdempotencyKey = z.string().min(8).max(64);
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+export const EnrollmentState = z.enum([
+  'Active',
+  'AwaitingCertification',
+  'Completed',
+  'Cancelled',
+  'Expired',
+]);
+
+export const GateState = z.enum([
+  'Locked',
+  'Available',
+  'UnderVerification',
+  'Approved',
+  'Failed',
+]);
+
+export const Tier = z.union([z.literal(1), z.literal(2), z.literal(3)]);
+
+// ---------------------------------------------------------------------------
+// Requests and responses
+// ---------------------------------------------------------------------------
+
+export const CreateEnrollmentRequest = z
+  .object({
+    cohortId: CohortId,
+  })
+  .strict();
+
+export const EnrollmentResponse = z
+  .object({
+    id: EnrollmentId,
+    studentId: UserId,
+    cohortId: CohortId,
+    contentVersionId: ContentVersionId,
+    state: EnrollmentState,
+    startedAt: z.string().datetime(),
+  })
+  .strict();
+
+export const TierProgress = z
+  .object({
+    tier: Tier,
+    approved: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const MissionProgress = z
+  .object({
+    missionId: z.string(),
+    code: z.string(),
+    title: z.string(),
+    tier: Tier,
+    gateState: GateState,
+  })
+  .strict();
+
+export const Progress = z
+  .object({
+    mandatoryGates: z.number().int().nonnegative(),
+    approvedGates: z.number().int().nonnegative(),
+    percent: z.number().int().min(0).max(100),
+    byTier: z.array(TierProgress),
+    missions: z.array(MissionProgress),
+  })
+  .strict();
+
+export const ProgressResponse = z
+  .object({
+    enrollmentId: EnrollmentId,
+    state: EnrollmentState,
+    contentVersionId: ContentVersionId,
+    progress: Progress,
+    updatedAt: z.string().datetime(),
+  })
+  .strict();
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+export const ErrorCode = z.enum([
+  'MALFORMED_JSON',
+  'UNAUTHENTICATED',
+  'ACCESS_NOT_GRANTED',
+  'COHORT_NOT_FOUND',
+  'COHORT_ENDED',
+  'COHORT_FULL',
+  'ENROLLMENT_ALREADY_ACTIVE',
+  'IDEMPOTENCY_KEY_IN_PROGRESS',
+  'IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY',
+  'VALIDATION_ERROR',
+  'ENROLLMENT_NOT_FOUND',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+]);
+
+export const ErrorResponse = z
+  .object({
+    error: z
+      .object({
+        code: ErrorCode,
+        message: z.string(),
+        details: z.record(z.unknown()).optional(),
+        requestId: z.string(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const ERROR_STATUS: Record<z.infer<typeof ErrorCode>, number> = {
+  MALFORMED_JSON: 400,
+  UNAUTHENTICATED: 401,
+  ACCESS_NOT_GRANTED: 403,
+  COHORT_NOT_FOUND: 404,
+  COHORT_ENDED: 409,
+  COHORT_FULL: 409,
+  ENROLLMENT_ALREADY_ACTIVE: 409,
+  IDEMPOTENCY_KEY_IN_PROGRESS: 409,
+  IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY: 422,
+  VALIDATION_ERROR: 422,
+  ENROLLMENT_NOT_FOUND: 404,
+  RATE_LIMITED: 429,
+  INTERNAL_ERROR: 500,
+};
+
+// ---------------------------------------------------------------------------
+// Derived values (pure, property-tested)
+// ---------------------------------------------------------------------------
+
+/**
+ * Percent of approved mandatory gates.
+ * Guarantees 0 <= percent <= 100 (INV-11) even with inconsistent inputs.
+ */
+export function progressPercent(approved: number, mandatory: number): number {
+  if (mandatory <= 0) return 100;
+  const ratio = Math.min(approved, mandatory) / mandatory;
+  return Math.max(0, Math.min(100, Math.floor(ratio * 100)));
+}
+
+export type CreateEnrollmentRequest = z.infer<typeof CreateEnrollmentRequest>;
+export type EnrollmentResponse = z.infer<typeof EnrollmentResponse>;
+export type ProgressResponse = z.infer<typeof ProgressResponse>;
+export type ErrorResponse = z.infer<typeof ErrorResponse>;

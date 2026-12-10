@@ -1,0 +1,506 @@
+openapi: 3.1.0
+info:
+  title: AI-Native Course Platform API
+  version: 0.1.0
+  summary: Enrollment slice V1
+  description: |
+    Contract for the first executable slice of the AI-Native Course platform:
+    creating an enrollment and reading its derived progress.
+
+    Source of truth for types: Zod schemas in `docs/specs/contracts/enrollment.ts`.
+    This document describes the HTTP surface and is validated in CI (see 02.2).
+  contact:
+    name: Core AI-Native
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: https://api.formacao-ai-native.example
+    description: Production
+  - url: http://localhost:3000
+    description: Local
+tags:
+  - name: Enrollments
+    description: Enrollment lifecycle and derived progress
+security:
+  - bearerAuth: []
+
+paths:
+  /v1/enrollments:
+    post:
+      tags: [Enrollments]
+      operationId: createEnrollment
+      summary: Enroll the authenticated student in a cohort
+      description: |
+        Creates an enrollment, or replays the stored response when the same
+        Idempotency-Key is reused with the same body. The student id and the
+        content version are derived on the server and can never be supplied by
+        the client.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEnrollmentRequest'
+            examples:
+              create:
+                value:
+                  cohortId: coh_01JABCDEFGHJKMNPQRSTVWXYZ0
+      responses:
+        '201':
+          $ref: '#/components/responses/EnrollmentCreated'
+        '200':
+          $ref: '#/components/responses/EnrollmentReplayed'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/CohortNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /v1/enrollments/{enrollmentId}/progress:
+    get:
+      tags: [Enrollments]
+      operationId: getEnrollmentProgress
+      summary: Read the derived progress of an enrollment
+      description: |
+        Returns progress derived from approved mandatory gates. Progress is
+        never stored as an editable number. Non-owner students receive 404 to
+        prevent resource enumeration.
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          $ref: '#/components/responses/ProgressRead'
+        '304':
+          $ref: '#/components/responses/NotModified'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/EnrollmentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Client-generated key, stable across retries of the same intent
+        (8-64 characters). Reusing a key with a different body fails with 422.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 64
+      example: 6b3f0c2e-8a41-4d9b-9c77-2f9a1e5d0b12
+    EnrollmentId:
+      name: enrollmentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/EnrollmentId'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag returned by a previous 200. A matching value yields 304.
+      schema:
+        type: string
+
+  headers:
+    ETag:
+      description: Opaque validator for the progress representation.
+      schema:
+        type: string
+
+  schemas:
+    CohortId:
+      type: string
+      description: Prefixed ULID identifying a cohort.
+      pattern: '^coh_[0-9A-HJKMNP-TV-Z]{26}$'
+      examples: [coh_01JABCDEFGHJKMNPQRSTVWXYZ0]
+    EnrollmentId:
+      type: string
+      description: Prefixed ULID identifying an enrollment.
+      pattern: '^enr_[0-9A-HJKMNP-TV-Z]{26}$'
+      examples: [enr_01JABCDEFGHJKMNPQRSTVWXYZ1]
+    UserId:
+      type: string
+      description: Prefixed ULID identifying a user.
+      pattern: '^usr_[0-9A-HJKMNP-TV-Z]{26}$'
+      examples: [usr_01JABCDEFGHJKMNPQRSTVWXYZ2]
+    ContentVersionId:
+      type: string
+      description: Prefixed ULID identifying a published content version.
+      pattern: '^cv_[0-9A-HJKMNP-TV-Z]{26}$'
+      examples: [cv_01JABCDEFGHJKMNPQRSTVWXYZ3]
+
+    CreateEnrollmentRequest:
+      type: object
+      additionalProperties: false
+      required: [cohortId]
+      properties:
+        cohortId:
+          $ref: '#/components/schemas/CohortId'
+
+    EnrollmentState:
+      type: string
+      enum: [Active, AwaitingCertification, Completed, Cancelled, Expired]
+
+    GateState:
+      type: string
+      enum: [Locked, Available, UnderVerification, Approved, Failed]
+
+    Enrollment:
+      type: object
+      additionalProperties: false
+      required: [id, studentId, cohortId, contentVersionId, state, startedAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/EnrollmentId'
+        studentId:
+          $ref: '#/components/schemas/UserId'
+        cohortId:
+          $ref: '#/components/schemas/CohortId'
+        contentVersionId:
+          $ref: '#/components/schemas/ContentVersionId'
+        state:
+          $ref: '#/components/schemas/EnrollmentState'
+        startedAt:
+          type: string
+          format: date-time
+
+    TierProgress:
+      type: object
+      additionalProperties: false
+      required: [tier, approved, total]
+      properties:
+        tier:
+          type: integer
+          enum: [1, 2, 3]
+        approved:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+
+    MissionProgress:
+      type: object
+      additionalProperties: false
+      required: [missionId, code, title, tier, gateState]
+      properties:
+        missionId:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        tier:
+          type: integer
+          enum: [1, 2, 3]
+        gateState:
+          $ref: '#/components/schemas/GateState'
+
+    Progress:
+      type: object
+      additionalProperties: false
+      required: [mandatoryGates, approvedGates, percent, byTier, missions]
+      properties:
+        mandatoryGates:
+          type: integer
+          minimum: 0
+        approvedGates:
+          type: integer
+          minimum: 0
+        percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        byTier:
+          type: array
+          items:
+            $ref: '#/components/schemas/TierProgress'
+        missions:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissionProgress'
+
+    ProgressResponse:
+      type: object
+      additionalProperties: false
+      required: [enrollmentId, state, contentVersionId, progress, updatedAt]
+      properties:
+        enrollmentId:
+          $ref: '#/components/schemas/EnrollmentId'
+        state:
+          $ref: '#/components/schemas/EnrollmentState'
+        contentVersionId:
+          $ref: '#/components/schemas/ContentVersionId'
+        progress:
+          $ref: '#/components/schemas/Progress'
+        updatedAt:
+          type: string
+          format: date-time
+
+    ErrorCode:
+      type: string
+      enum:
+        - MALFORMED_JSON
+        - UNAUTHENTICATED
+        - ACCESS_NOT_GRANTED
+        - COHORT_NOT_FOUND
+        - COHORT_ENDED
+        - COHORT_FULL
+        - ENROLLMENT_ALREADY_ACTIVE
+        - IDEMPOTENCY_KEY_IN_PROGRESS
+        - IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY
+        - VALIDATION_ERROR
+        - ENROLLMENT_NOT_FOUND
+        - RATE_LIMITED
+        - INTERNAL_ERROR
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, requestId]
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        requestId:
+          type: string
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          $ref: '#/components/schemas/Error'
+
+  responses:
+    EnrollmentCreated:
+      description: Enrollment created.
+      headers:
+        Location:
+          description: Canonical URL of the created enrollment.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Enrollment'
+
+    EnrollmentReplayed:
+      description: Idempotent replay of the same key and body.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Enrollment'
+
+    ProgressRead:
+      description: Derived progress.
+      headers:
+        ETag:
+          $ref: '#/components/headers/ETag'
+        Cache-Control:
+          description: Progress is private and must not be cached by shared proxies.
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProgressResponse'
+
+    NotModified:
+      description: ETag matched; no body.
+
+    BadRequest:
+      description: Malformed JSON.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            malformed:
+              value:
+                error:
+                  code: MALFORMED_JSON
+                  message: Request body is not valid JSON.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    Unauthorized:
+      description: Missing or invalid token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unauthenticated:
+              value:
+                error:
+                  code: UNAUTHENTICATED
+                  message: A valid bearer token is required.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    Forbidden:
+      description: Authenticated, but no granted access for this course.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            noAccess:
+              value:
+                error:
+                  code: ACCESS_NOT_GRANTED
+                  message: No granted access for this cohort's course.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    CohortNotFound:
+      description: Cohort does not exist or is not visible.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: COHORT_NOT_FOUND
+                  message: Cohort not found.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    EnrollmentNotFound:
+      description: Enrollment does not exist or is not visible to the caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                error:
+                  code: ENROLLMENT_NOT_FOUND
+                  message: Enrollment not found.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    Conflict:
+      description: |
+        State conflict: cohort ended, cohort full, active enrollment already
+        exists, or the idempotency key is still being processed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            cohortEnded:
+              value:
+                error:
+                  code: COHORT_ENDED
+                  message: Cohort has already ended.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+            cohortFull:
+              value:
+                error:
+                  code: COHORT_FULL
+                  message: Cohort has no available seats.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+            alreadyActive:
+              value:
+                error:
+                  code: ENROLLMENT_ALREADY_ACTIVE
+                  message: Student already has an active enrollment in this cohort.
+                  details:
+                    enrollmentId: enr_01JABCDEFGHJKMNPQRSTVWXYZ1
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+            keyInProgress:
+              value:
+                error:
+                  code: IDEMPOTENCY_KEY_IN_PROGRESS
+                  message: A request with this Idempotency-Key is still being processed.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    UnprocessableEntity:
+      description: Body is syntactically valid but semantically invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            validation:
+              value:
+                error:
+                  code: VALIDATION_ERROR
+                  message: Invalid request body.
+                  details:
+                    cohortId: Expected a cohort id like coh_...
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+            keyReused:
+              value:
+                error:
+                  code: IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY
+                  message: Idempotency-Key was reused with a different request body.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            limited:
+              value:
+                error:
+                  code: RATE_LIMITED
+                  message: Too many requests. Retry later.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
+
+    InternalServerError:
+      description: Unexpected failure. Internal details are never exposed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            internal:
+              value:
+                error:
+                  code: INTERNAL_ERROR
+                  message: An unexpected error occurred.
+                  requestId: req_01JABCDEFGHJKMNPQRSTVWXYZ9
