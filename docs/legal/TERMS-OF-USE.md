@@ -3,6 +3,8 @@
 > **Draft template — not legal advice.** Have qualified counsel in your jurisdiction review
 > this before publishing. Replace every `[PLACEHOLDER]` and delete this block.
 
+> **v1 note:** the Service is free. Payment-related clauses apply only if paid products are introduced.
+
 **Last updated:** [EFFECTIVE DATE]
 **Service:** [WEBSITE]
 

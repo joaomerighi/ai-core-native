@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Deciders:** João
-- **Related:** `02.1-executable-spec.md` (Open Question 1)
+- **Related:** `02.1-executable-spec.md` (§14 Resolved Decisions)
 
 ## Context
 

@@ -1,0 +1,13 @@
+# Proprietary License
+
+Copyright (c) 2026 [LEGAL ENTITY]. All rights reserved.
+
+The contents of this repository are proprietary. No permission is granted to copy,
+modify, distribute, sublicense, publish, translate or use any part of this repository,
+except as expressly authorized in writing by the copyright holder.
+
+The course is free to access through the official platform, but free access is not a
+license to copy or redistribute the material. See `README.md` and
+`docs/adr/0006-free-course-closed-core.md`.
+
+Third-party dependencies remain under their own licenses.

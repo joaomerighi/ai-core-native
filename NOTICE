@@ -1,0 +1,11 @@
+Core AI-Native
+Copyright (c) 2026 [LEGAL ENTITY]. All rights reserved.
+
+This repository is proprietary. The course is free to access, but the material is not
+open source and may not be copied, remixed or redistributed.
+
+“Core AI-Native” and the associated logo are trademarks of [LEGAL ENTITY]. See
+docs/legal/TRADEMARK.md.
+
+Third-party components keep their own licenses, including TypeScript, Hono, React,
+Postgres, Drizzle, Zod, Vitest, Playwright and OpenTelemetry.

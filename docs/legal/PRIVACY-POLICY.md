@@ -4,6 +4,8 @@
 > LGPD and the laws of the countries where you offer the Service. Replace every
 > `[PLACEHOLDER]` and delete this block.
 
+> **v1 note:** the Service is free. Payment- and tax-related sections apply only if paid products are introduced.
+
 **Last updated:** [EFFECTIVE DATE]
 **Controller:** [LEGAL ENTITY], [ADDRESS] — [EMAIL]
 **Data Protection Officer:** [DPO NAME/CONTACT, if required]
@@ -94,8 +96,9 @@ supervisory authority (EU/EEA) or the ANPD (Brazil).
 
 ## 11. Children
 
-The Service is not directed to children under 16. If we learn that a child under this age
-created an account, we will delete it. Contact [EMAIL].
+The Service is not directed to children under 16. Users aged 16–17 require parental consent
+as described in the Terms of Use. If we learn that a child under this age created an account,
+we will delete it. Contact [EMAIL].
 
 ## 12. Cookies and Local Storage
 

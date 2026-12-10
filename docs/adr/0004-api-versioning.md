@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Deciders:** João
-- **Related:** `02.2-contracts-and-schemas.md` (Open Questions)
+- **Related:** `02.2-contracts-and-schemas.md` (§10 Resolved Questions)
 
 ## Context
 
