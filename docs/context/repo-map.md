@@ -46,16 +46,22 @@ formacao-ai-native/
 ├── src/
 │   ├── contracts/{enrollment,events}.ts
 │   ├── contracts/generated/api.d.ts   # generated from OpenAPI
-│   ├── design/{tokens.json,tokens.ts,contrast.ts}
+│   ├── design/{tokens.json,tokens.ts,tokens.css,contrast.ts}
 │   ├── domain/progress.ts
 │   ├── mcp/tools.ts
 │   └── index.ts
+├── prototypes/
+│   └── enrollment/{index.html,styles.css}
+├── scripts/
+│   ├── build-css-tokens.mjs
+│   └── render-og.mjs
 └── tests/
     ├── progress.test.ts
     ├── events.test.ts
     ├── mcp-tools.test.ts
     ├── contracts.test.ts
-    └── design-tokens.test.ts
+    ├── design-tokens.test.ts
+    └── prototype.test.ts
 ```
 
 ## Planned Structure (modular monolith)

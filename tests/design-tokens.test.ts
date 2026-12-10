@@ -54,15 +54,15 @@ const NON_TEXT_PAIRS: Pair[] = THEMES.flatMap((theme) => [
   pair(theme, 'borderControl', 'bgCanvas', AA_NON_TEXT),
   pair(theme, 'borderControl', 'bgSurface', AA_NON_TEXT),
   pair(theme, 'borderControl', 'bgElevated', AA_NON_TEXT),
-  pair(theme, 'warningIcon', 'bgCanvas', AA_NON_TEXT),
-  pair(theme, 'warningIcon', 'bgSurface', AA_NON_TEXT),
-  pair(theme, 'warningIcon', 'bgElevated', AA_NON_TEXT),
-  pair(theme, 'successIcon', 'bgCanvas', AA_NON_TEXT),
-  pair(theme, 'successIcon', 'bgSurface', AA_NON_TEXT),
-  pair(theme, 'successIcon', 'bgElevated', AA_NON_TEXT),
-  pair(theme, 'dangerIcon', 'bgCanvas', AA_NON_TEXT),
-  pair(theme, 'dangerIcon', 'bgSurface', AA_NON_TEXT),
-  pair(theme, 'dangerIcon', 'bgElevated', AA_NON_TEXT),
+  pair(theme, 'warningAccent', 'bgCanvas', AA_NON_TEXT),
+  pair(theme, 'warningAccent', 'bgSurface', AA_NON_TEXT),
+  pair(theme, 'warningAccent', 'bgElevated', AA_NON_TEXT),
+  pair(theme, 'successAccent', 'bgCanvas', AA_NON_TEXT),
+  pair(theme, 'successAccent', 'bgSurface', AA_NON_TEXT),
+  pair(theme, 'successAccent', 'bgElevated', AA_NON_TEXT),
+  pair(theme, 'dangerAccent', 'bgCanvas', AA_NON_TEXT),
+  pair(theme, 'dangerAccent', 'bgSurface', AA_NON_TEXT),
+  pair(theme, 'dangerAccent', 'bgElevated', AA_NON_TEXT),
   pair(theme, 'link', 'bgElevated', AA_NON_TEXT),
 ]);
 
@@ -257,5 +257,20 @@ describe('design tokens', () => {
     expect(() => semanticColor('dark', 'notAToken' as SemanticToken)).toThrow(
       /Unknown/,
     );
+  });
+
+  it('defaults the generated CSS to the dark theme', () => {
+    const css = readFileSync(
+      fileURLToPath(new URL('../src/design/tokens.css', import.meta.url)),
+      'utf8',
+    );
+    const darkIndex = css.indexOf(':root {');
+    const lightIndex = css.indexOf('[data-theme="light"]');
+    expect(darkIndex).toBeGreaterThanOrEqual(0);
+    expect(lightIndex).toBeGreaterThan(darkIndex);
+    expect(css.slice(darkIndex, lightIndex)).toContain(
+      '--color-bg-canvas: #020617;',
+    );
+    expect(css.slice(lightIndex)).toContain('--color-bg-canvas: #f8fafc;');
   });
 });

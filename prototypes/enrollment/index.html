@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Core AI-Native — Enrollment prototype</title>
+    <link rel="stylesheet" href="../../src/design/tokens.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+
+    <header class="site-header">
+      <span class="brand">Core AI-Native</span>
+      <nav aria-label="Primary">
+        <a href="#main" aria-current="page">Course</a>
+        <a href="#missions">Missions</a>
+        <a href="#trail">Activity</a>
+      </nav>
+      <button id="theme-toggle" class="btn btn-ghost" type="button" aria-pressed="true">
+        Dark theme
+      </button>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section class="hero" aria-labelledby="course-title">
+        <p class="eyebrow">AI-Native Builder · Track 1</p>
+        <h1 id="course-title">Ship a real application, understanding every piece.</h1>
+        <p class="lede">
+          From zero to production with evidence-gated missions, deterministic checks and an AI
+          mentor that guides instead of copying.
+        </p>
+        <button id="enroll-btn" class="btn btn-primary" type="button">Enroll in this cohort</button>
+        <p class="meta">8 weeks · text-first · capstone in production</p>
+      </section>
+
+      <section aria-labelledby="cohort-progress-title">
+        <h2 id="cohort-progress-title">Cohort progress</h2>
+        <div
+          class="progress"
+          id="cohort-progress"
+          role="progressbar"
+          aria-labelledby="cohort-progress-title"
+          aria-valuemin="0"
+          aria-valuemax="45"
+          aria-valuenow="12"
+        >
+          <div class="progress-fill" id="cohort-progress-fill"></div>
+        </div>
+        <p class="meta" id="cohort-progress-text"></p>
+      </section>
+
+      <section id="missions" aria-labelledby="missions-title">
+        <h2 id="missions-title">Missions</h2>
+
+        <div class="tabs" role="tablist" aria-label="Course sections">
+          <button type="button" role="tab" id="tab-missions" aria-controls="panel-missions" aria-selected="true" tabindex="0">
+            Missions
+          </button>
+          <button type="button" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1">
+            Notes
+          </button>
+        </div>
+
+        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: ARIA APG recommends a focusable tabpanel when it has no focusable content -->
+        <div role="tabpanel" id="panel-missions" aria-labelledby="tab-missions" tabindex="0">
+          <ul class="mission-list">
+            <li class="mission">
+              <div class="mission-head">
+                <span class="badge badge-success">Approved</span>
+                <h3>01.1 · Problem, Pain &amp; JTBD</h3>
+              </div>
+              <p>Problem statement, JTBD map and critical scenarios.</p>
+            </li>
+            <li class="mission">
+              <div class="mission-head">
+                <span class="badge badge-info">In progress</span>
+                <h3>02.1 · Executable Spec</h3>
+              </div>
+              <p>Invariants and Given/When/Then criteria before code.</p>
+            </li>
+            <li class="mission">
+              <div class="mission-head">
+                <span class="badge badge-neutral">Locked</span>
+                <h3>03.2 · Data Modeling</h3>
+              </div>
+              <p>Complete 02.1 to unlock.</p>
+            </li>
+          </ul>
+        </div>
+
+        <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: ARIA APG recommends a focusable tabpanel when it has no focusable content -->
+        <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" hidden>
+          <p>Your notes for this cohort appear here.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="evidence-title">
+        <h2 id="evidence-title" tabindex="-1">Submit evidence</h2>
+        <p id="form-status" class="status" role="status" aria-live="polite"></p>
+
+        <form id="evidence-form" novalidate>
+          <div class="field">
+            <label for="commit">Commit hash</label>
+            <input
+              id="commit"
+              name="commit"
+              type="text"
+              autocomplete="off"
+              required
+              aria-required="true"
+              aria-describedby="commit-hint"
+            />
+            <p id="commit-hint" class="hint">At least 4 characters (e.g., a1b2c3d).</p>
+            <p id="commit-error" class="error" hidden>Enter at least 4 characters.</p>
+          </div>
+
+          <div class="field">
+            <label for="summary">What did you understand?</label>
+            <textarea
+              id="summary"
+              name="summary"
+              rows="3"
+              required
+              aria-required="true"
+              aria-describedby="summary-hint"
+            ></textarea>
+            <p id="summary-hint" class="hint"><span id="summary-count">0</span>/25 characters minimum.</p>
+            <p id="summary-error" class="error" hidden>Write at least 25 characters in your own words.</p>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Save evidence draft</button>
+        </form>
+
+        <div id="draft-panel" class="card draft">
+          <h3>Draft</h3>
+          <p id="draft-text">Evidence draft for mission 02.1.</p>
+          <button id="delete-draft" class="btn btn-danger" type="button">Delete draft</button>
+        </div>
+      </section>
+
+      <aside class="card mentor" aria-labelledby="mentor-title">
+        <h2 id="mentor-title">AI mentor</h2>
+        <p class="hint">Advisory only. It cannot approve gates.</p>
+        <button id="ask-mentor" class="btn btn-secondary" type="button">Ask for a hint</button>
+        <div id="mentor-reply" aria-live="polite">
+          <p id="mentor-text"></p>
+          <p id="mentor-meta" class="hint"></p>
+        </div>
+      </aside>
+
+      <section id="trail" aria-labelledby="trail-title">
+        <h2 id="trail-title">Activity trail</h2>
+        <ol class="trail" id="trail-list">
+          <li><span class="badge badge-info">AI</span> Drafted an evidence summary <time>18:42</time></li>
+          <li><span class="badge badge-success">Human</span> Submitted evidence <time>18:45</time></li>
+          <li><span class="badge badge-neutral">System</span> Gate 02.1 approved (automated) <time>18:46</time></li>
+        </ol>
+      </section>
+    </main>
+
+    <dialog id="enroll-dialog" aria-modal="true" aria-labelledby="enroll-title" aria-describedby="enroll-desc enroll-impact">
+      <h2 id="enroll-title">Enroll in AI-Native Builder</h2>
+      <p id="enroll-desc">Cohort 01 starts on 2027-01-11. Review what will happen:</p>
+      <ul id="enroll-impact" class="impact">
+        <li><strong>Access:</strong> 12 months of course content.</li>
+        <li><strong>Cost:</strong> free.</li>
+        <li><strong>Reversible:</strong> you can leave the cohort at any time.</li>
+      </ul>
+      <p class="meta" id="enroll-expiry"></p>
+      <p id="enroll-status" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button id="renew-enroll" class="btn btn-secondary" type="button" hidden>Renew</button>
+        <button id="cancel-enroll" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="confirm-enroll" class="btn btn-primary" type="button">Enroll</button>
+      </div>
+    </dialog>
+
+    <dialog id="delete-dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc">
+      <h2 id="delete-title">Delete this draft?</h2>
+      <p id="delete-desc">This removes the draft permanently. You will need to write it again.</p>
+      <div class="field">
+        <label for="delete-confirm">Type “delete draft” to confirm</label>
+        <input id="delete-confirm" type="text" autocomplete="off" aria-describedby="delete-hint" />
+        <p id="delete-hint" class="hint">This action cannot be undone.</p>
+      </div>
+      <p class="meta" id="delete-expiry"></p>
+      <p id="delete-status" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button id="cancel-delete" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="confirm-delete" class="btn btn-danger" type="button" disabled>Delete draft</button>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span>
+      <button id="toast-undo" class="btn btn-secondary" type="button">Undo</button>
+      <button id="toast-dismiss" class="btn btn-ghost" type="button">Dismiss</button>
+    </div>
+
+    <script>
+      (() => {
+        const $ = (id) => document.getElementById(id);
+
+        const trapFocus = (dialog) => (event) => {
+          if (event.key !== 'Tab') return;
+          const items = Array.from(
+            dialog.querySelectorAll(
+              'button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex="-1"])',
+            ),
+          );
+          if (items.length === 0) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        };
+
+        const logTrail = (actor, text) => {
+          const item = document.createElement('li');
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-neutral';
+          badge.textContent = actor;
+          const label = document.createElement('span');
+          label.textContent = text;
+          const time = document.createElement('time');
+          time.textContent = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+          item.append(badge, label, time);
+          $('trail-list').prepend(item);
+        };
+
+        // ---------------------------------------------------------------- enrollment
+        const enrollDialog = $('enroll-dialog');
+        const enrollBtn = $('enroll-btn');
+        const cancelEnroll = $('cancel-enroll');
+        const confirmEnroll = $('confirm-enroll');
+        const enrollStatus = $('enroll-status');
+        const toast = $('toast');
+        const renewEnroll = $('renew-enroll');
+        let enrolled = false;
+
+        const formatExpiry = (expiresAt) =>
+          new Date(expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        const setEnrollExpiry = () => {
+          const expiresAt = Date.now() + 10 * 60 * 1000;
+          enrollDialog.dataset.expiresAt = String(expiresAt);
+          $('enroll-expiry').textContent =
+            `Expires at ${formatExpiry(expiresAt)}. Nothing is approved automatically.`;
+        };
+
+        enrollBtn.addEventListener('click', () => {
+          if (enrolled) {
+            enrolled = false;
+            enrollBtn.textContent = 'Enroll in this cohort';
+            toast.hidden = true;
+            logTrail('Human', 'Left the cohort');
+            return;
+          }
+          enrollStatus.textContent = '';
+          renewEnroll.hidden = true;
+          setEnrollExpiry();
+          enrollDialog.showModal();
+          cancelEnroll.focus();
+        });
+
+        cancelEnroll.addEventListener('click', () => enrollDialog.close());
+
+        enrollDialog.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            enrollDialog.close();
+          } else {
+            trapFocus(enrollDialog)(event);
+          }
+        });
+
+        enrollDialog.addEventListener('close', () => enrollBtn.focus());
+
+        confirmEnroll.addEventListener('click', () => {
+          const expiresAt = Number(enrollDialog.dataset.expiresAt);
+          if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+            enrollStatus.textContent = 'This confirmation expired. Nothing changed.';
+            renewEnroll.hidden = false;
+            return;
+          }
+          enrolled = true;
+          enrollBtn.textContent = 'Leave cohort';
+          enrollDialog.close();
+          toast.hidden = false;
+          $('toast-text').textContent = 'Enrolled. You can leave the cohort at any time.';
+          logTrail('Human', 'Enrolled in cohort 01');
+        });
+
+        $('toast-dismiss').addEventListener('click', () => {
+          toast.hidden = true;
+        });
+
+        $('toast-undo').addEventListener('click', () => {
+          enrolled = false;
+          enrollBtn.textContent = 'Enroll in this cohort';
+          toast.hidden = true;
+          enrollBtn.focus();
+          logTrail('Human', 'Undid enrollment');
+        });
+
+        renewEnroll.addEventListener('click', () => {
+          setEnrollExpiry();
+          renewEnroll.hidden = true;
+          enrollStatus.textContent = 'Confirmation renewed.';
+        });
+
+        // ---------------------------------------------------------------- delete draft
+        const deleteDialog = $('delete-dialog');
+        const deleteBtn = $('delete-draft');
+        const cancelDelete = $('cancel-delete');
+        const confirmDelete = $('confirm-delete');
+        const deleteInput = $('delete-confirm');
+
+        deleteBtn.addEventListener('click', () => {
+          deleteInput.value = '';
+          confirmDelete.disabled = true;
+          const expiresAt = Date.now() + 10 * 60 * 1000;
+          deleteDialog.dataset.expiresAt = String(expiresAt);
+          $('delete-expiry').textContent =
+            `Expires at ${formatExpiry(expiresAt)}. Nothing is deleted automatically.`;
+          deleteDialog.showModal();
+          deleteInput.focus();
+        });
+
+        cancelDelete.addEventListener('click', () => deleteDialog.close());
+
+        deleteDialog.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            deleteDialog.close();
+          } else {
+            trapFocus(deleteDialog)(event);
+          }
+        });
+
+        deleteDialog.addEventListener('close', () => {
+          if (deleteBtn.hidden) {
+            $('evidence-title').focus();
+          } else {
+            deleteBtn.focus();
+          }
+        });
+
+        deleteInput.addEventListener('input', () => {
+          confirmDelete.disabled = deleteInput.value.trim().toLowerCase() !== 'delete draft';
+        });
+
+        confirmDelete.addEventListener('click', () => {
+          const expiresAt = Number(deleteDialog.dataset.expiresAt);
+          if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) {
+            $('delete-status').textContent = 'This confirmation expired. Nothing was deleted.';
+            return;
+          }
+          $('draft-panel').hidden = true;
+          deleteBtn.hidden = true;
+          $('form-status').textContent = 'Draft deleted.';
+          logTrail('Human', 'Deleted an evidence draft');
+          deleteDialog.close();
+        });
+
+        // ---------------------------------------------------------------- tabs
+        const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+        const activate = (tab, focus = true) => {
+          for (const item of tabs) {
+            const selected = item === tab;
+            item.setAttribute('aria-selected', String(selected));
+            item.tabIndex = selected ? 0 : -1;
+            $(item.getAttribute('aria-controls')).hidden = !selected;
+          }
+          if (focus) tab.focus();
+        };
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => activate(tab));
+          tab.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              activate(tabs[(index + 1) % tabs.length]);
+            } else if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              activate(tabs[(index - 1 + tabs.length) % tabs.length]);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              activate(tabs[0]);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              activate(tabs[tabs.length - 1]);
+            }
+          });
+        });
+        activate(tabs[0], false);
+
+        // ---------------------------------------------------------------- evidence form
+        const form = $('evidence-form');
+        const commit = $('commit');
+        const summary = $('summary');
+        const formStatus = $('form-status');
+        const summaryCount = $('summary-count');
+
+        const setError = (field, error, invalid) => {
+          if (invalid) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', `${field.id}-hint ${field.id}-error`);
+            error.hidden = false;
+          } else {
+            field.removeAttribute('aria-invalid');
+            field.setAttribute('aria-describedby', `${field.id}-hint`);
+            error.hidden = true;
+          }
+        };
+
+        commit.addEventListener('input', () => {
+          if (commit.value.trim().length >= 4) setError(commit, $('commit-error'), false);
+        });
+
+        summary.addEventListener('input', () => {
+          summaryCount.textContent = String(summary.value.trim().length);
+          if (summary.value.trim().length >= 25) setError(summary, $('summary-error'), false);
+        });
+
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const commitInvalid = commit.value.trim().length < 4;
+          const summaryInvalid = summary.value.trim().length < 25;
+
+          setError(commit, $('commit-error'), commitInvalid);
+          setError(summary, $('summary-error'), summaryInvalid);
+
+          if (commitInvalid || summaryInvalid) {
+            formStatus.textContent = 'Fix the highlighted fields.';
+            (commitInvalid ? commit : summary).focus();
+            return;
+          }
+
+          formStatus.textContent = 'Evidence draft saved. This is not a gate approval.';
+          form.reset();
+          summaryCount.textContent = '0';
+          logTrail('Human', 'Saved an evidence draft');
+        });
+
+        // ---------------------------------------------------------------- derived progress
+        const bar = $('cohort-progress');
+        const approved = Number(bar.getAttribute('aria-valuenow'));
+        const mandatory = Number(bar.getAttribute('aria-valuemax'));
+        const percent = mandatory > 0 ? Math.floor((approved / mandatory) * 100) : 100;
+        $('cohort-progress-fill').style.width = `${percent}%`;
+        bar.setAttribute('aria-valuetext', `${approved} of ${mandatory} gates approved, ${percent} percent`);
+        $('cohort-progress-text').textContent = `${approved} of ${mandatory} gates approved (${percent}%)`;
+
+        // ---------------------------------------------------------------- mentor
+        $('ask-mentor').addEventListener('click', () => {
+          $('mentor-text').textContent =
+            'Hint: start from the gate definition. Which artifact proves it, and how would a reviewer verify it without trusting you?';
+          $('mentor-meta').textContent = 'Confidence: medium · Source: Mission 02.1 gate definition';
+        });
+
+        // ---------------------------------------------------------------- theme
+        const themeBtn = $('theme-toggle');
+        themeBtn.addEventListener('click', () => {
+          const isDark = document.documentElement.dataset.theme !== 'light';
+          document.documentElement.dataset.theme = isDark ? 'light' : 'dark';
+          themeBtn.setAttribute('aria-pressed', String(!isDark));
+        });
+      })();
+    </script>
+  </body>
+</html>
