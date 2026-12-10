@@ -1,0 +1,12 @@
+/**
+ * Percent of approved mandatory gates.
+ *
+ * INV-11: the result is always within 0..100.
+ * INV-12: adding an approved gate never decreases the result.
+ */
+export function progressPercent(approved: number, mandatory: number): number {
+  if (mandatory <= 0) return 100;
+  const safeApproved = Number.isFinite(approved) ? Math.max(0, approved) : 0;
+  const ratio = Math.min(safeApproved, mandatory) / mandatory;
+  return Math.max(0, Math.min(100, Math.floor(ratio * 100)));
+}
