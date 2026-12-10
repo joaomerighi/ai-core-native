@@ -38,11 +38,7 @@ SELECT 'enr_' || upper(lpad(to_hex(n), 26, '0')),
        'Active'
 FROM generate_series(1, 500) AS n;
 
-UPDATE cohorts c
-SET enrolled_count = (
-  SELECT count(*) FROM enrollments e
-  WHERE e.cohort_id = c.id AND e.state IN ('Active', 'AwaitingCertification')
-);
+-- capacity is enforced by trg_enforce_cohort_capacity (migration 0004)
 
 -- 45 missions: 15 P1, 16 P2, 14 P3
 INSERT INTO missions_projection (id, content_version_id, code, title, tier, phase, mandatory, sort_order)
@@ -58,7 +54,7 @@ FROM generate_series(1, 45) AS n;
 
 -- Evidence for ~2/3 of the enrollment x mission pairs
 INSERT INTO evidence (id, enrollment_id, content_version_id, mission_id, version,
-                      commit_ref, artifact, summary, confidence, state, submitted_at)
+                      commit_ref, artifact, summary, confidence, state, submitted_at, verified_by)
 SELECT 'evd_' || upper(lpad(to_hex((e.rn - 1) * 45 + m.n), 26, '0')),
        e.id,
        e.content_version_id,
@@ -69,7 +65,8 @@ SELECT 'evd_' || upper(lpad(to_hex((e.rn - 1) * 45 + m.n), 26, '0')),
        'Seed evidence summary for volume testing.',
        2,
        'Approved',
-       now()
+       now(),
+       'automated'
 FROM (SELECT row_number() OVER (ORDER BY id) AS rn, * FROM enrollments) e
 CROSS JOIN (SELECT row_number() OVER (ORDER BY sort_order) AS n, * FROM missions_projection) m
 WHERE (e.rn + m.n) % 3 <> 0;
@@ -87,11 +84,18 @@ SELECT 'seed-key-' || n,
 FROM generate_series(1, 500) AS n;
 
 -- Outbox: half pending, half published
-INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload, published_at)
-SELECT 'Enrollment',
+INSERT INTO outbox (event_id, event_version, aggregate_type, aggregate_id, event_type, payload, published_at)
+SELECT 'evt_' || upper(lpad(to_hex(n), 26, '0')),
+       1,
+       'Enrollment',
        'enr_' || upper(lpad(to_hex(n), 26, '0')),
        'EnrollmentActivated',
-       jsonb_build_object('enrollmentId', 'enr_' || upper(lpad(to_hex(n), 26, '0'))),
+       jsonb_build_object(
+         'enrollmentId', 'enr_' || upper(lpad(to_hex(n), 26, '0')),
+         'studentId', 'usr_' || upper(lpad(to_hex(n), 26, '0')),
+         'cohortId', 'coh_' || upper(lpad(to_hex(1 + ((n - 1) % 8)), 26, '0')),
+         'contentVersionId', (SELECT content_version FROM seed_config)
+       ),
        CASE WHEN n % 2 = 0 THEN now() END
 FROM generate_series(1, 1000) AS n;
 

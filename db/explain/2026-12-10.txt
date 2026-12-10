@@ -1,0 +1,114 @@
+                                                                              QUERY PLAN                                                                              
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=97.50..97.50 rows=3 width=18) (actual time=0.250..0.251 rows=3 loops=1)
+   Sort Key: m.tier
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=36
+   ->  HashAggregate  (cost=97.44..97.47 rows=3 width=18) (actual time=0.231..0.233 rows=3 loops=1)
+         Group Key: m.tier
+         Batches: 1  Memory Usage: 24kB
+         Buffers: shared hit=33
+         ->  Hash Right Join  (cost=6.64..96.99 rows=45 width=19) (actual time=0.070..0.220 rows=45 loops=1)
+               Hash Cond: ((g.mission_id)::text = (m.id)::text)
+               Buffers: shared hit=33
+               ->  Bitmap Heap Scan on gate_results g  (cost=4.52..94.78 rows=30 width=51) (actual time=0.035..0.174 rows=30 loops=1)
+                     Recheck Cond: ((enrollment_id)::text = 'enr_00000000000000000000000001'::text)
+                     Filter: ((content_version_id)::text = 'cv_00000000000000000000000001'::text)
+                     Heap Blocks: exact=30
+                     Buffers: shared hit=32
+                     ->  Bitmap Index Scan on gate_results_enrollment_id_mission_id_key  (cost=0.00..4.51 rows=30 width=0) (actual time=0.029..0.030 rows=30 loops=1)
+                           Index Cond: ((enrollment_id)::text = 'enr_00000000000000000000000001'::text)
+                           Buffers: shared hit=2
+               ->  Hash  (cost=1.56..1.56 rows=45 width=36) (actual time=0.024..0.025 rows=45 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                     Buffers: shared hit=1
+                     ->  Seq Scan on missions_projection m  (cost=0.00..1.56 rows=45 width=36) (actual time=0.006..0.012 rows=45 loops=1)
+                           Filter: (mandatory AND ((content_version_id)::text = 'cv_00000000000000000000000001'::text))
+                           Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=246
+ Planning Time: 0.596 ms
+ Execution Time: 0.336 ms
+(29 rows)
+
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using ux_enrollments_active on enrollments  (cost=0.27..8.29 rows=1 width=31) (actual time=0.010..0.011 rows=1 loops=1)
+   Index Cond: (((student_id)::text = 'usr_00000000000000000000000001'::text) AND ((cohort_id)::text = 'coh_00000000000000000000000001'::text))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=93
+ Planning Time: 0.171 ms
+ Execution Time: 0.017 ms
+(7 rows)
+
+BEGIN
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ LockRows  (cost=0.00..1.17 rows=1 width=10) (actual time=0.011..0.013 rows=1 loops=1)
+   Buffers: shared hit=2
+   ->  Seq Scan on cohorts  (cost=0.00..1.16 rows=1 width=10) (actual time=0.003..0.004 rows=1 loops=1)
+         Filter: (((id)::text = 'coh_00000000000000000000000001'::text) AND (status = 'active'::text) AND (ends_at > now()))
+         Rows Removed by Filter: 7
+         Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=62
+ Planning Time: 0.087 ms
+ Execution Time: 0.018 ms
+(10 rows)
+
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=18.74..18.75 rows=1 width=8) (actual time=0.037..0.038 rows=1 loops=1)
+   Buffers: shared hit=14
+   ->  Bitmap Heap Scan on enrollments  (cost=4.64..18.58 rows=63 width=0) (actual time=0.012..0.033 rows=63 loops=1)
+         Recheck Cond: ((cohort_id)::text = 'coh_00000000000000000000000001'::text)
+         Filter: (state = ANY ('{Active,AwaitingCertification}'::text[]))
+         Heap Blocks: exact=13
+         Buffers: shared hit=14
+         ->  Bitmap Index Scan on ix_enrollments_cohort_state  (cost=0.00..4.62 rows=63 width=0) (actual time=0.008..0.008 rows=63 loops=1)
+               Index Cond: ((cohort_id)::text = 'coh_00000000000000000000000001'::text)
+               Buffers: shared hit=1
+ Planning Time: 0.038 ms
+ Execution Time: 0.046 ms
+(12 rows)
+
+ROLLBACK
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.15..5.03 rows=50 width=22) (actual time=0.008..0.037 rows=50 loops=1)
+   Buffers: shared hit=56
+   ->  LockRows  (cost=0.15..48.90 rows=500 width=22) (actual time=0.007..0.034 rows=50 loops=1)
+         Buffers: shared hit=56
+         ->  Index Scan using ix_outbox_pending on outbox  (cost=0.15..43.90 rows=500 width=22) (actual time=0.005..0.018 rows=50 loops=1)
+               Index Cond: (next_attempt_at <= now())
+               Filter: ((published_at IS NULL) AND (dead_lettered_at IS NULL))
+               Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=67
+ Planning Time: 0.099 ms
+ Execution Time: 0.044 ms
+(12 rows)
+
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using idempotency_keys_pkey on idempotency_keys  (cost=0.27..8.29 rows=1 width=41) (actual time=0.009..0.009 rows=1 loops=1)
+   Index Cond: ((key = 'seed-key-1'::text) AND ((student_id)::text = 'usr_00000000000000000000000001'::text))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=49
+ Planning Time: 0.060 ms
+ Execution Time: 0.013 ms
+(7 rows)
+
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using access_projection_pkey on access_projection  (cost=0.27..8.29 rows=1 width=8) (actual time=0.009..0.009 rows=1 loops=1)
+   Index Cond: (((user_id)::text = 'usr_00000000000000000000000001'::text) AND (course_id = 'crs_00000000000000000000000001'::text))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=28
+ Planning Time: 0.036 ms
+ Execution Time: 0.011 ms
+(7 rows)
+

@@ -1,0 +1,43 @@
+# Migrations
+
+## Conventions
+
+- File name: `NNNN_snake_case.sql`.
+- Every migration starts with a header: purpose, process code, lock risk, rollback plan and
+  Expand/Contract label.
+- Every migration sets `lock_timeout = '3s'` and `statement_timeout = '60s'`.
+- One concern per migration.
+- Migrations are immutable once merged: fixes are new migrations.
+- Forward-only in production; a `down` path is written only when it is data-safe.
+- `CREATE INDEX CONCURRENTLY` runs outside a transaction.
+
+## Baseline Exception
+
+`0001_init.sql` is the initial baseline. It was written before this convention existed and
+there was no previous application version to remain compatible with, so it has no `down`
+path and no lock-timeout header. This is an explicit, reviewed exception. Every migration
+from `0002` onward follows the convention above.
+
+## Applied Migrations
+
+| Migration | Process     | Concern                                                    | Lock risk                               | Rollback       |
+| --------- | ----------- | ---------------------------------------------------------- | --------------------------------------- | -------------- |
+| 0001      | 03.2        | Baseline schema                                            | none (empty DB)                         | N/A (baseline) |
+| 0002      | 03.2 / 01.4 | Remove `PendingPayment` from v1                            | ACCESS EXCLUSIVE on enrollments (small) | Forward fix    |
+| 0003      | 03.2 / 03.1 | Evidence↔gate scope, verifiers, approved-gate immutability | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0004      | 03.2        | Capacity derived from active enrollments                   | ACCESS EXCLUSIVE on cohorts (small)     | Forward fix    |
+| 0005      | 03.2 / 03.4 | Outbox `event_id` + `event_version`                        | ACCESS EXCLUSIVE on outbox (small)      | Forward fix    |
+| 0006      | 03.2        | Block `TRUNCATE` on append-only tables                     | SHARE ROW EXCLUSIVE                     | Forward fix    |
+
+## Applying
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0001_init.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/migrations/0002_align_enrollment_state.sql
+# ... in order
+```
+
+## Verifying
+
+A full local verification (Docker + migration + seed + invariants + demos) is scripted in
+`db/verify.sh`.

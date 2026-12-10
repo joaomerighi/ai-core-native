@@ -24,14 +24,20 @@ WHERE student_id = 'usr_00000000000000000000000001'
   AND cohort_id = 'coh_00000000000000000000000001'
   AND state IN ('Active', 'AwaitingCertification');
 
--- Q3: atomic seat reservation (POST /v1/enrollments)
+-- Q3: capacity check under a cohort row lock (POST /v1/enrollments)
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS)
-UPDATE cohorts
-SET enrolled_count = enrolled_count + 1
+SELECT capacity
+FROM cohorts
 WHERE id = 'coh_00000000000000000000000001'
-  AND enrolled_count < capacity
-  AND ends_at > now();
+  AND status = 'active'
+  AND ends_at > now()
+FOR UPDATE;
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT count(*)
+FROM enrollments
+WHERE cohort_id = 'coh_00000000000000000000000001'
+  AND state IN ('Active', 'AwaitingCertification');
 ROLLBACK;
 
 -- Q4: outbox relay (worker)
@@ -42,7 +48,8 @@ WHERE published_at IS NULL
   AND dead_lettered_at IS NULL
   AND next_attempt_at <= now()
 ORDER BY next_attempt_at
-LIMIT 50;
+LIMIT 50
+FOR UPDATE SKIP LOCKED;
 
 -- Q5: idempotency lookup (POST /v1/enrollments)
 EXPLAIN (ANALYZE, BUFFERS)
