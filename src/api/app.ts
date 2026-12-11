@@ -28,18 +28,21 @@ import {
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 import { newId } from './ids';
-import { rateLimitMiddleware } from './rate-limit';
+import { admission, rateLimitMiddleware, type TakeQuota } from './rate-limit';
 import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
 import { securityHeaders } from './security-headers';
-import { timeoutMiddleware } from './timeout';
+import { remainingMs, timeoutMiddleware } from './timeout';
 
 export interface AppDependencies {
   store: EnrollmentStore;
   config: Config;
+  quota?: TakeQuota;
 }
 
-export function createApp({ store, config }: AppDependencies) {
+export function createApp({ store, config, quota }: AppDependencies) {
+  if (config.NODE_ENV === 'production' && !quota)
+    throw new Error('Shared quotas required');
   const app = new Hono<AppEnv>();
 
   app.use(
@@ -53,6 +56,14 @@ export function createApp({ store, config }: AppDependencies) {
   );
 
   app.use('*', securityHeaders());
+  app.use(
+    '*',
+    timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
+  );
+  app.use(
+    '*',
+    admission(config.RATE_LIMIT_PREAUTH, config.RATE_LIMIT_WINDOW_MS, quota),
+  );
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
 
@@ -74,6 +85,10 @@ export function createApp({ store, config }: AppDependencies) {
     }),
   );
 
+  app.use('/v1/*', async (_, next) => {
+    remainingMs();
+    await next();
+  });
   if (config.AUTH_MODE === 'clerk') {
     if (!config.CLERK_SECRET_KEY)
       throw new Error('CLERK_SECRET_KEY is required');
@@ -96,11 +111,14 @@ export function createApp({ store, config }: AppDependencies) {
 
   app.use(
     '/v1/*',
-    rateLimitMiddleware({
-      writes: config.RATE_LIMIT_WRITES,
-      reads: config.RATE_LIMIT_READS,
-      windowMs: config.RATE_LIMIT_WINDOW_MS,
-    }),
+    rateLimitMiddleware(
+      {
+        writes: config.RATE_LIMIT_WRITES,
+        reads: config.RATE_LIMIT_READS,
+        windowMs: config.RATE_LIMIT_WINDOW_MS,
+      },
+      quota,
+    ),
   );
 
   const requestHash = (c: Context<AppEnv>, raw: string): string =>
@@ -110,6 +128,7 @@ export function createApp({ store, config }: AppDependencies) {
 
   const readBody = async <T>(c: Context<AppEnv>, schema: ZodType<T>) => {
     const raw = await c.req.text();
+    remainingMs();
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -142,11 +161,6 @@ export function createApp({ store, config }: AppDependencies) {
     return key;
   };
 
-  app.use(
-    '/v1/*',
-    timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
-  );
-
   app.post('/v1/enrollments', requireScope('enrollment:write'), async (c) => {
     const key = c.req.header('idempotency-key');
     if (!key || key.length < 8 || key.length > 64) {
@@ -157,6 +171,7 @@ export function createApp({ store, config }: AppDependencies) {
     }
 
     const raw = await c.req.text();
+    remainingMs();
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -281,6 +296,7 @@ export function createApp({ store, config }: AppDependencies) {
         throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
       }
       const raw = await c.req.text();
+      remainingMs();
       const fingerprint = requestHash(c, raw);
       const user = c.get('user');
       const result = await issueCertificate(store, {

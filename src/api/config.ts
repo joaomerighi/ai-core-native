@@ -9,10 +9,36 @@ const ConfigSchema = z.object({
   JWKS_URL: z.string().url().optional(),
   CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
   CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
-  RATE_LIMIT_WRITES: z.coerce.number().int().positive().default(30),
-  RATE_LIMIT_READS: z.coerce.number().int().positive().default(120),
-  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
-  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  RATE_LIMIT_WRITES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .default(30),
+  RATE_LIMIT_READS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .default(120),
+  RATE_LIMIT_PREAUTH: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .default(6000),
+  RATE_LIMIT_WINDOW_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86400000)
+    .default(60_000),
+  REQUEST_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(2147483647)
+    .default(10_000),
   JWT_ISSUER: z.string().min(1).optional(),
   JWT_AUDIENCE: z.string().min(1).optional(),
   DATABASE_URL: z.string().url().optional(),
