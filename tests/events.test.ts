@@ -44,6 +44,7 @@ const EXAMPLES: Record<EventType, unknown> = {
       userId,
       courseId: 'crs_01JABCDEFGHJKMNPQRSTVWXYZ7',
       orderId: 'ord_01JABCDEFGHJKMNPQRSTVWXYZ8',
+      origin: 'payment',
     },
   },
   AccessRevoked: {
@@ -55,6 +56,7 @@ const EXAMPLES: Record<EventType, unknown> = {
       userId,
       courseId: 'crs_01JABCDEFGHJKMNPQRSTVWXYZ7',
       orderId: 'ord_01JABCDEFGHJKMNPQRSTVWXYZ8',
+      origin: 'payment',
       reason: 'Refund',
     },
   },

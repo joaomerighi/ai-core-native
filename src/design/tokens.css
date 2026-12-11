@@ -139,7 +139,7 @@
   --focus-offset: 2px;
   --elevation-0: none;
   --elevation-1: 0 1px 2px rgba(2, 6, 23, 0.25);
-  --elevation-2: 0 4px 12px rgba(2, 6, 23, 0.3);
+  --elevation-2: 0 4px 12px rgba(2, 6, 23, 0.30);
   --elevation-3: 0 12px 32px rgba(2, 6, 23, 0.35);
   --breakpoint-sm: 640px;
   --breakpoint-md: 768px;

@@ -14,15 +14,19 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "check:suppressions": "node scripts/check-suppressions.mjs",
+    "check:deps": "node scripts/check-dependencies.mjs",
     "contracts:lint": "redocly lint docs/specs/openapi.yaml",
     "contracts:bundle": "redocly bundle docs/specs/openapi.yaml -o dist/openapi.json",
     "contracts:types": "openapi-typescript docs/specs/openapi.yaml -o src/contracts/generated/api.d.ts",
     "contracts:mock": "prism mock docs/specs/openapi.yaml -p 4010",
     "design:og": "node scripts/render-og.mjs",
     "design:tokens": "node scripts/build-css-tokens.mjs",
+    "design:tokens:check": "node scripts/build-css-tokens.mjs --check",
     "design": "npm run design:tokens && npm run design:og",
     "a2a:manifest": "tsx scripts/build-agent-card.ts",
-    "roles:grant": "tsx scripts/grant-role.ts"
+    "roles:grant": "tsx scripts/grant-role.ts",
+    "access:grant": "tsx scripts/grant-access.ts",
+    "test:integration": "bash db/api-integration.sh"
   },
   "dependencies": {
     "@clerk/hono": "^1.0.4",

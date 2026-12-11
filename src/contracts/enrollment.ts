@@ -119,6 +119,7 @@ export const ErrorCode = z.enum([
   'VALIDATION_ERROR',
   'ENROLLMENT_NOT_FOUND',
   'RATE_LIMITED',
+  'PAYLOAD_TOO_LARGE',
   'INTERNAL_ERROR',
 ]);
 
@@ -156,6 +157,7 @@ export const ERROR_STATUS: Record<z.infer<typeof ErrorCode>, number> = {
   VALIDATION_ERROR: 422,
   ENROLLMENT_NOT_FOUND: 404,
   RATE_LIMITED: 429,
+  PAYLOAD_TOO_LARGE: 413,
   INTERNAL_ERROR: 500,
 };
 

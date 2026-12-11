@@ -108,6 +108,15 @@ describe('enrollment API', () => {
     expect(res.status).toBe(401);
   });
 
+  it('rejects an oversized body', async () => {
+    const { app } = setup();
+    const res = await postEnrollment(app, {
+      body: JSON.stringify({ cohortId: COHORT, pad: 'x'.repeat(70_000) }),
+    });
+    expect(res.status).toBe(413);
+    expect((await res.json()).error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+
   it('rejects malformed JSON', async () => {
     const { app } = setup();
     const res = await postEnrollment(app, { body: '{' });
@@ -165,13 +174,16 @@ describe('enrollment API', () => {
   });
 
   it('creates an enrollment', async () => {
-    const { app } = setup();
+    const { app, store } = setup();
     const res = await postEnrollment(app);
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body.state).toBe('Active');
     expect(body.contentVersionId).toBe(VERSION);
     expect(body.id).toMatch(/^enr_/);
+    expect(
+      store.events.some((event) => event.eventType === 'EnrollmentActivated'),
+    ).toBe(true);
   });
 
   it('replays the same idempotency key and body', async () => {
@@ -241,13 +253,13 @@ describe('enrollment API', () => {
     expect(res.status).toBe(404);
   });
 
-  it('lets an instructor read any enrollment', async () => {
+  it('hides staff reads until cohort assignment exists', async () => {
     const { app, store } = setup();
     seedEnrollment(store);
     const res = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
       headers: auth(INSTRUCTOR, 'instructor'),
     });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(404);
   });
 
   it('returns 404 for an unknown enrollment', async () => {

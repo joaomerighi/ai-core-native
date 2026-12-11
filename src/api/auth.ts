@@ -62,18 +62,22 @@ export function authMiddleware(config: Config) {
         'Authentication is not configured.',
       );
 
+    let sub: string | undefined;
     try {
       const { payload } = await jwtVerify(token, jwks, {
         ...(config.JWT_ISSUER ? { issuer: config.JWT_ISSUER } : {}),
         ...(config.JWT_AUDIENCE ? { audience: config.JWT_AUDIENCE } : {}),
       });
-      const sub = payload.sub;
-      if (!sub || !USER_ID.test(sub)) throw new Error('Invalid subject');
-      c.set('user', { userId: sub as UserId, role: 'student' });
-      await next();
+      sub = payload.sub;
     } catch {
       throw new ApiError('UNAUTHENTICATED', 'Invalid or expired token.');
     }
+
+    // Never swallow downstream errors as 401.
+    if (!sub || !USER_ID.test(sub))
+      throw new ApiError('UNAUTHENTICATED', 'Invalid subject.');
+    c.set('user', { userId: sub as UserId, role: 'student' });
+    await next();
   });
 }
 

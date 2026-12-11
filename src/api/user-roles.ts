@@ -18,6 +18,9 @@ export async function grantRole(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      input.userId,
+    ]);
     await client.query(
       'UPDATE user_roles SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
       [input.userId],
@@ -28,8 +31,13 @@ export async function grantRole(
     );
     await client.query(
       `INSERT INTO audit_log (actor_type, actor_id, action, resource_type, resource_id, metadata)
-       VALUES ('user', $1, 'role.granted', 'User', $2, jsonb_build_object('role', $3::text))`,
-      [input.grantedBy, input.userId, input.role],
+       VALUES ($4, $1, 'role.granted', 'User', $2, jsonb_build_object('role', $3::text))`,
+      [
+        input.grantedBy,
+        input.userId,
+        input.role,
+        input.grantedBy.startsWith('usr_') ? 'user' : 'system',
+      ],
     );
     await client.query('COMMIT');
   } catch (error) {

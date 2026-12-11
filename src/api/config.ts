@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 const ConfigSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
   PORT: z.coerce.number().int().positive().default(8080),
   AUTH_MODE: z.enum(['dev', 'jwks', 'clerk']).default('dev'),
   JWKS_URL: z.string().url().optional(),
@@ -16,6 +19,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const config = ConfigSchema.parse(env);
   if (config.AUTH_MODE === 'jwks' && !config.JWKS_URL) {
     throw new Error('JWKS_URL is required when AUTH_MODE=jwks');
+  }
+  if (
+    config.AUTH_MODE === 'jwks' &&
+    (!config.JWT_ISSUER || !config.JWT_AUDIENCE)
+  ) {
+    throw new Error(
+      'JWT_ISSUER and JWT_AUDIENCE are required when AUTH_MODE=jwks',
+    );
+  }
+  if (config.NODE_ENV === 'production' && config.AUTH_MODE === 'dev') {
+    throw new Error(
+      'Dev auth is forbidden in production: set AUTH_MODE=clerk or jwks',
+    );
   }
   if (config.AUTH_MODE === 'clerk' && !config.CLERK_SECRET_KEY) {
     throw new Error('CLERK_SECRET_KEY is required when AUTH_MODE=clerk');

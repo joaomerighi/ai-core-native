@@ -72,6 +72,18 @@ export class PostgresStore implements EnrollmentStore {
 
         if ((inserted.rowCount ?? 0) > 0) return { kind: 'claimed' };
 
+        // An expired key may be reclaimed instead of replaying forever.
+        const renewed = await client.query(
+          `UPDATE idempotency_keys
+              SET state = 'in_progress', request_hash = $3, response_status = NULL,
+                  response_body = NULL, created_at = now(),
+                  expires_at = now() + interval '7 days'
+            WHERE key = $1 AND student_id = $2 AND expires_at <= now()
+            RETURNING key`,
+          [key, studentId, requestHash],
+        );
+        if ((renewed.rowCount ?? 0) > 0) return { kind: 'claimed' };
+
         const existing = await client.query<{
           request_hash: string;
           state: 'in_progress' | 'succeeded';
@@ -126,10 +138,21 @@ export class PostgresStore implements EnrollmentStore {
         if (found) return { userId: found.user_id as UserId, created: false };
 
         const userId = newId('usr') as UserId;
-        await client.query('INSERT INTO users (id, email) VALUES ($1, $2)', [
-          userId,
-          email,
-        ]);
+        await client.query('SAVEPOINT user_insert');
+        try {
+          await client.query('INSERT INTO users (id, email) VALUES ($1, $2)', [
+            userId,
+            email,
+          ]);
+        } catch (error) {
+          await client.query('ROLLBACK TO SAVEPOINT user_insert');
+          if ((error as { code?: string }).code !== '23505') throw error;
+          // Another identity already owns this email; the IdP stays authoritative.
+          await client.query(
+            'INSERT INTO users (id, email) VALUES ($1, NULL)',
+            [userId],
+          );
+        }
         await client.query('INSERT INTO students (id) VALUES ($1)', [userId]);
         await client.query(
           'INSERT INTO user_identities (provider, subject, user_id, email) VALUES ($1, $2, $3, $4)',
@@ -146,6 +169,30 @@ export class PostgresStore implements EnrollmentStore {
           [userId],
         );
         return result.rows.map((row) => row.role);
+      },
+
+      recordEnrollmentActivated: async (enrollment) => {
+        const eventId = newId('evt');
+        await client.query(
+          `INSERT INTO outbox (event_id, event_version, aggregate_type, aggregate_id,
+                               event_type, aggregate_version, payload)
+           VALUES ($1, 1, 'Enrollment', $2, 'EnrollmentActivated', 1, $3::jsonb)`,
+          [
+            eventId,
+            enrollment.id,
+            JSON.stringify({
+              enrollmentId: enrollment.id,
+              studentId: enrollment.studentId,
+              cohortId: enrollment.cohortId,
+              contentVersionId: enrollment.contentVersionId,
+            }),
+          ],
+        );
+        await client.query(
+          `INSERT INTO audit_log (actor_type, actor_id, action, resource_type, resource_id)
+           VALUES ('user', $1, 'enrollment.created', 'Enrollment', $2)`,
+          [enrollment.studentId, enrollment.id],
+        );
       },
 
       lockCohort: async (cohortId) => {
@@ -221,7 +268,11 @@ export class PostgresStore implements EnrollmentStore {
           content_version_id: string;
           updated_at: Date;
         }>(
-          `SELECT content_version_id, updated_at FROM enrollments WHERE id = $1`,
+          `SELECT e.content_version_id,
+                  GREATEST(e.updated_at,
+                           COALESCE((SELECT max(g.verified_at) FROM gate_results g
+                                      WHERE g.enrollment_id = e.id), e.updated_at)) AS updated_at
+             FROM enrollments e WHERE e.id = $1`,
           [enrollmentId],
         );
         const current = enrollment.rows[0];

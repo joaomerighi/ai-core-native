@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { clerkMiddleware } from '@clerk/hono';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
@@ -34,6 +35,24 @@ export function createApp({ store, config }: AppDependencies) {
   );
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
+
+  app.use(
+    '/v1/*',
+    bodyLimit({
+      maxSize: 64 * 1024,
+      onError: (c) =>
+        c.json(
+          {
+            error: {
+              code: 'PAYLOAD_TOO_LARGE',
+              message: 'Request body exceeds 64 KB.',
+              requestId: c.req.header('x-request-id') ?? 'req_unknown',
+            },
+          },
+          413,
+        ),
+    }),
+  );
 
   if (config.AUTH_MODE === 'clerk') {
     if (!config.CLERK_SECRET_KEY)

@@ -17,9 +17,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run check:deps
+      - run: npm run check:suppressions
+      - run: npm run design:tokens:check
       - run: npm test
       - run: npm run build
+      - run: npm run build:server
       - run: npm run contracts:lint
+      - run: npm audit --omit=dev
       - run: npm run contracts:types
       - run: git diff --exit-code -- src/contracts/generated/api.d.ts
 
@@ -34,3 +39,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: ./db/verify.sh
+      - run: ./db/api-integration.sh
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t core-ai-native-api:ci .

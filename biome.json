@@ -12,7 +12,8 @@
       "!docs",
       "!README.md",
       "!dist",
-      "!src/contracts/generated"
+      "!src/contracts/generated",
+      "!src/design/tokens.css"
     ]
   },
   "formatter": {

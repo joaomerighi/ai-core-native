@@ -68,9 +68,13 @@ export const AccessGranted = eventSchema(
     .object({
       userId: UserId,
       courseId: z.string().min(1),
-      orderId: z.string().min(1),
+      origin: z.enum(['payment', 'grant']),
+      orderId: z.string().min(1).optional(),
     })
-    .strict(),
+    .strict()
+    .refine((value) => value.origin === 'grant' || Boolean(value.orderId), {
+      message: 'orderId is required for payment access',
+    }),
 );
 
 export const AccessRevoked = eventSchema(
@@ -80,7 +84,8 @@ export const AccessRevoked = eventSchema(
     .object({
       userId: UserId,
       courseId: z.string().min(1),
-      orderId: z.string().min(1),
+      origin: z.enum(['payment', 'grant']),
+      orderId: z.string().min(1).optional(),
       reason: z.enum(['Refund', 'Chargeback', 'Admin']),
     })
     .strict(),

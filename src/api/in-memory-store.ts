@@ -39,6 +39,7 @@ export class InMemoryStore implements EnrollmentStore {
   progress = new Map<string, ProgressSnapshot>();
   identities = new Map<string, UserId>();
   roles = new Map<string, Role[]>();
+  events: Array<{ eventType: string; aggregateId: string }> = [];
 
   private key(key: string, studentId: UserId): string {
     return `${key}:${studentId}`;
@@ -53,6 +54,7 @@ export class InMemoryStore implements EnrollmentStore {
       progress: this.progress,
       identities: this.identities,
       roles: this.roles,
+      events: this.events,
     });
     try {
       return await fn(this.tx());
@@ -64,6 +66,7 @@ export class InMemoryStore implements EnrollmentStore {
       this.progress = snapshot.progress;
       this.identities = snapshot.identities;
       this.roles = snapshot.roles;
+      this.events = snapshot.events;
       throw error;
     }
   }
@@ -145,6 +148,13 @@ export class InMemoryStore implements EnrollmentStore {
       },
 
       getRoles: async (userId) => this.roles.get(userId) ?? [],
+
+      recordEnrollmentActivated: async (enrollment) => {
+        this.events.push({
+          eventType: 'EnrollmentActivated',
+          aggregateId: enrollment.id,
+        });
+      },
     };
   }
 }

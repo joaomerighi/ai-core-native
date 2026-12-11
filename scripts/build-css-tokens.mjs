@@ -48,8 +48,16 @@ for (const [name, value] of Object.entries(tokens.breakpoint))
   lines.push(`  --breakpoint-${name}: ${value};`);
 lines.push('}');
 
-writeFileSync(
-  new URL('../src/design/tokens.css', import.meta.url),
-  `${lines.join('\n')}\n`,
-);
-console.log('CSS tokens written: src/design/tokens.css');
+const output = `${lines.join('\n')}\n`;
+const target = new URL('../src/design/tokens.css', import.meta.url);
+
+if (process.argv.includes('--check')) {
+  if (readFileSync(target, 'utf8') !== output) {
+    console.error('tokens.css is out of date. Run: npm run design:tokens');
+    process.exit(1);
+  }
+  console.log('tokens.css is up to date.');
+} else {
+  writeFileSync(target, output);
+  console.log('CSS tokens written: src/design/tokens.css');
+}

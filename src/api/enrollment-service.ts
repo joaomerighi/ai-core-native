@@ -89,6 +89,8 @@ export async function createEnrollment(
       startedAt: new Date().toISOString(),
     });
 
+    await tx.recordEnrollmentActivated(row);
+
     const body = EnrollmentResponse.parse({
       id: row.id,
       studentId: row.studentId,
@@ -124,9 +126,8 @@ export async function readProgress(
   input: ReadProgressInput,
 ): Promise<ReadProgressResult> {
   return store.withTransaction(async (tx) => {
-    // Students only see their own enrollments; staff see all.
-    const ownerFilter =
-      input.user.role === 'student' ? input.user.userId : null;
+    // v1: only the owner can read. Staff access needs cohort assignment first.
+    const ownerFilter = input.user.userId;
     const enrollment = await tx.findEnrollment(input.enrollmentId, ownerFilter);
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
