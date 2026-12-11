@@ -16,6 +16,7 @@ formacao-ai-native/
 ├── tsconfig.json / tsconfig.build.json
 ├── biome.json
 ├── .github/workflows/ci.yml
+├── playwright.config.ts / vitest.config.ts
 ├── db/
 │   ├── migrations/0001..0006 + README.md
 │   ├── seeds/dev.sql
@@ -53,6 +54,8 @@ formacao-ai-native/
 │   ├── domain/progress.ts
 │   ├── mcp/tools.ts
 │   └── index.ts
+├── e2e/
+│   └── prototype.spec.ts
 ├── prototypes/
 │   └── enrollment/{index.html,styles.css}
 ├── scripts/

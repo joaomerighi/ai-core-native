@@ -367,3 +367,23 @@ dialog::backdrop {
     box-shadow: none;
   }
 }
+
+@media (max-width: 640px) {
+  .site-header {
+    flex-wrap: wrap;
+  }
+
+  .site-header nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .hero h1 {
+    font-size: var(--font-size-3xl);
+  }
+
+  .mission-head {
+    flex-wrap: wrap;
+  }
+}

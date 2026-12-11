@@ -283,7 +283,10 @@ describe('design tokens', () => {
       ),
       'utf8',
     );
-    const matches = css.match(/(?<![\w-])\d+(?:\.\d+)?px/g) ?? [];
+    // Breakpoints inside @media cannot use CSS custom properties, so they are
+    // excluded; every declaration value must be tokenized.
+    const declarations = css.replace(/@media[^{]+/g, '');
+    const matches = declarations.match(/(?<![\w-])\d+(?:\.\d+)?px/g) ?? [];
     expect(matches).toEqual([]);
   });
 });

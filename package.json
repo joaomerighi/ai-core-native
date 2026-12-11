@@ -11,6 +11,7 @@
     "lint:fix": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
     "contracts:lint": "redocly lint docs/specs/openapi.yaml",
     "contracts:bundle": "redocly bundle docs/specs/openapi.yaml -o dist/openapi.json",
     "contracts:types": "openapi-typescript docs/specs/openapi.yaml -o src/contracts/generated/api.d.ts",
@@ -24,7 +25,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "^1.66.0",
     "@redocly/cli": "^2.90.0",
     "@resvg/resvg-js": "^2.6.2",
     "@stoplight/prism-cli": "^5.16.0",

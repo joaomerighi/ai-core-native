@@ -54,6 +54,7 @@ npm install
 npm run typecheck
 npm run lint
 npm test
+npm run e2e
 npm run build
 ```
 
@@ -103,7 +104,7 @@ npm run build
 
 - [ ] Spec updated
 - [ ] Invariant covered by a test
-- [ ] `typecheck`, `lint` and `test` green
+- [ ] `typecheck`, `lint` and `test` green (and `e2e` for UI changes)
 - [ ] Docs updated
 - [ ] Atomic commit
 
