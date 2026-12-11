@@ -31,7 +31,7 @@ start() {
     -c unix_socket_directories="/var/run/postgresql${socket_dir:-}")
   containers+=("$id")
   for _ in {1..120}; do
-    if local_docker exec "$id" pg_isready -h 127.0.0.1 -U postgres -d course >/dev/null 2>&1; then return; fi
+    if local_docker exec "$id" psql -U postgres -d course -c 'SELECT 1' >/dev/null 2>&1; then return; fi
     sleep .25
   done
   echo "$name readiness timed out" >&2

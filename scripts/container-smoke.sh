@@ -12,7 +12,7 @@ cleanup() {
 }
 trap cleanup EXIT
 for _ in {1..60}; do
-  if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d course >/dev/null; then break; fi
+  if docker exec "$db" psql -U postgres -d course -c 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep .25
 done
 for f in db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
