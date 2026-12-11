@@ -37,12 +37,12 @@ from `0002` onward follows the convention above.
 | 0013      | 01.4 / 04.5 | Access origin (payment or grant)                           | ACCESS EXCLUSIVE (short)                | Forward fix    |
 | 0014      | 03.2 / 03.4 | Assessments as verdict authority                           | ACCESS EXCLUSIVE on gate_results        | Forward fix    |
 | 0015      | 03.2 / 03.4 | Certificates                                               | SHARE ROW EXCLUSIVE                     | Forward fix    |
-| 0016 | 07.3 | Cohort instructors | SHARE ROW EXCLUSIVE | Forward fix |
-| 0017 | 07.3 | RLS foundation (role, helpers, policies) | ACCESS EXCLUSIVE | Forward fix |
-| 0018 | 07.3 | Capacity count under RLS | Minimal | Forward fix |
-| 0019 | 07.3 | Lock privilege for cohorts | Minimal | Forward fix |
-| 0020 | 07.3 | RLS hardening (grant, policies, freeze) | ACCESS EXCLUSIVE | Forward fix |
-| 0021 | 07.3 | Definer search_path, self-approval, state machine | ACCESS EXCLUSIVE | Forward fix |
+| 0016      | 07.3        | Cohort instructors                                         | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0017      | 07.3        | RLS foundation (role, helpers, policies)                   | ACCESS EXCLUSIVE                        | Forward fix    |
+| 0018      | 07.3        | Capacity count under RLS                                   | Minimal                                 | Forward fix    |
+| 0019      | 07.3        | Lock privilege for cohorts                                 | Minimal                                 | Forward fix    |
+| 0020      | 07.3        | RLS hardening (grant, policies, freeze)                    | ACCESS EXCLUSIVE                        | Forward fix    |
+| 0021      | 07.3        | Definer search_path, self-approval, state machine          | ACCESS EXCLUSIVE                        | Forward fix    |
 
 ## Applying
 
