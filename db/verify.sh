@@ -21,7 +21,7 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-for f in "$ROOT"/db/migrations/000*.sql; do
+for f in "$ROOT"/db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   "${PSQL[@]}" < "$f" >/dev/null
 done
 

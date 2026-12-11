@@ -19,7 +19,7 @@ formacao-ai-native/
 ├── .github/workflows/ci.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
-│   ├── migrations/0001..0006 + README.md
+│   ├── migrations/0001..0013 + README.md
 │   ├── seeds/dev.sql
 │   ├── queries/critical.sql
 │   ├── tests/invariants.sql
@@ -41,8 +41,7 @@ formacao-ai-native/
 │   │   ├── 02.2-contracts-and-schemas.md
 │   │   └── openapi.yaml
 │   ├── architecture/   # 03.1 .. 03.5
-│   ├── a2a/             # agent card, llms.txt, OAuth scopes
-│   ├── adr/            # 0001 .. 0009
+│   ├── adr/            # 0001 .. 0010
 │   ├── audit/          # consolidated audits
 │   ├── a2a/             # agent card, llms.txt, OAuth scopes
 │   ├── quality/        # quality system and exit checklist
@@ -111,7 +110,7 @@ Browser (React) ──HTTP/JWT──► Hono API ──► Postgres
 - **Postgres** is the single source of truth.
 - **Outbox** guarantees events are published when state changes.
 - **Worker** relays events and runs async jobs (emails, evals, certificate issuance).
-- **External services:** Neon (Postgres), Cloud Run (API), Auth.js (OIDC), Stripe (future paid products), LLM gateway.
+- **External services:** Neon (Postgres), Cloud Run (API), Clerk (OIDC), Stripe (future paid products), LLM gateway.
 
 ## Where Things Live
 

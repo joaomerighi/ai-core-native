@@ -84,12 +84,13 @@ SELECT 'seed-key-' || n,
 FROM generate_series(1, 500) AS n;
 
 -- Outbox: half pending, half published
-INSERT INTO outbox (event_id, event_version, aggregate_type, aggregate_id, event_type, payload, published_at)
+INSERT INTO outbox (event_id, event_version, aggregate_type, aggregate_id, event_type, aggregate_version, payload, published_at)
 SELECT 'evt_' || upper(lpad(to_hex(n), 26, '0')),
        1,
        'Enrollment',
        'enr_' || upper(lpad(to_hex(n), 26, '0')),
        'EnrollmentActivated',
+       1,
        jsonb_build_object(
          'enrollmentId', 'enr_' || upper(lpad(to_hex(n), 26, '0')),
          'studentId', 'usr_' || upper(lpad(to_hex(n), 26, '0')),

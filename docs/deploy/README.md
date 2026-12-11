@@ -10,7 +10,7 @@
 - A Google Cloud project with billing.
 - `gcloud` authenticated and `docker` installed.
 - A Neon Postgres database and its connection string.
-- An OIDC provider (Auth.js) with a JWKS URL.
+- A Clerk application (`CLERK_SECRET_KEY`) or another OIDC provider with a JWKS URL.
 
 ## 2. Build and Push the Image
 
@@ -34,7 +34,7 @@ docker push $IMAGE
 Run every migration in order against Neon **before** deploying the new API version:
 
 ```bash
-for f in db/migrations/000*.sql; do
+for f in db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
 ```
@@ -60,8 +60,8 @@ gcloud run deploy core-ai-native-api \
   --port 8080 \
   --memory 512Mi --cpu 1 \
   --min-instances 0 --max-instances 4 \
-  --set-env-vars AUTH_MODE=jwks,JWT_ISSUER=https://your-idp.example,JWT_AUDIENCE=core-ai-native,JWKS_URL=https://your-idp.example/.well-known/jwks.json \
-  --set-secrets DATABASE_URL=database-url:latest
+  --set-env-vars AUTH_MODE=clerk \
+  --set-secrets DATABASE_URL=database-url:latest,CLERK_SECRET_KEY=clerk-secret-key:latest
 ```
 
 `--allow-unauthenticated` is required for the browser client; the application still enforces
@@ -72,7 +72,8 @@ bearer auth on `/v1/*`. Edge rate limiting is a phase 08/09 item.
 | Variable | Required | Secret | Example |
 |---|---|---|---|
 | `DATABASE_URL` | Yes | Yes | `postgres://user:pass@host/db?sslmode=require` |
-| `AUTH_MODE` | Yes | No | `jwks` (production) · `dev` (local) |
+| `AUTH_MODE` | Yes | No | `clerk` (production) · `jwks` (other OIDC) · `dev` (local only) |
+| `CLERK_SECRET_KEY` | In `clerk` | Yes | `sk_live_****` (Secret Manager) |
 | `JWKS_URL` | In `jwks` | No | `https://idp.example/.well-known/jwks.json` |
 | `JWT_ISSUER` | In `jwks` | No | `https://idp.example` |
 | `JWT_AUDIENCE` | In `jwks` | No | `core-ai-native` |

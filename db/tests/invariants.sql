@@ -122,6 +122,52 @@ SELECT assert_raises($$
   VALUES ('seed-key-1', 'usr_00000000000000000000000001', 'x', 'succeeded', 201, '{}'::jsonb, now())
 $$, 'idempotency_keys_pkey');
 
+-- Capacity cannot be lowered below active enrollments (0010).
+INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
+VALUES ('enr_10000000000000000000000010', 'usr_00000000000000000000000004',
+        'coh_10000000000000000000000002', 'cv_00000000000000000000000001', 'Active');
+SELECT assert_raises($$
+  UPDATE cohorts SET capacity = 1 WHERE id = 'coh_10000000000000000000000002'
+$$, 'would be overbooked');
+
+-- Gate results cannot be truncated (0011).
+SELECT assert_raises($$TRUNCATE gate_results$$, 'gate_results is append-only');
+
+-- Outbox event ids match the contract (0012).
+SELECT assert_raises($$
+  INSERT INTO outbox (event_id, aggregate_type, aggregate_id, event_type, payload, aggregate_version)
+  VALUES ('bad', 'Enrollment', 'enr_x', 'EnrollmentActivated', '{}'::jsonb, 1)
+$$, 'outbox_event_id_format');
+
+-- Access origin is consistent (0013).
+SELECT assert_raises($$
+  INSERT INTO access_projection (user_id, course_id, state, source_order_id, origin, granted_at)
+  VALUES ('usr_00000000000000000000000001', 'crs_x', 'granted', NULL, 'payment', now())
+$$, 'access_origin_reference');
+
+-- One active role per user (0009).
+INSERT INTO users (id, email) VALUES ('usr_10000000000000000000000009', 'roles@example.com');
+INSERT INTO user_roles (user_id, role, granted_by)
+VALUES ('usr_10000000000000000000000009', 'instructor', 'system');
+SELECT assert_raises($$
+  INSERT INTO user_roles (user_id, role, granted_by)
+  VALUES ('usr_10000000000000000000000009', 'admin', 'system')
+$$, 'ux_user_roles_active');
+
+-- Agent audit entries name the agent (0007).
+SELECT assert_raises($$
+  INSERT INTO audit_log (actor_type, action, resource_type, resource_id)
+  VALUES ('agent', 'test', 'Enrollment', 'enr_x')
+$$, 'audit_agent_requires_actor');
+
+-- Identities are unique per provider + subject (0008).
+INSERT INTO user_identities (provider, subject, user_id)
+VALUES ('clerk', 'sub_1', 'usr_00000000000000000000000001');
+SELECT assert_raises($$
+  INSERT INTO user_identities (provider, subject, user_id)
+  VALUES ('clerk', 'sub_1', 'usr_00000000000000000000000002')
+$$, 'user_identities_pkey');
+
 -- Positive check: progress is computable and within bounds.
 SELECT assert_true(
   (SELECT count(*) >= 1 FROM gate_results WHERE enrollment_id = 'enr_10000000000000000000000001'),

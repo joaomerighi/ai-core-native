@@ -24,7 +24,7 @@ docker run --rm -i \
       echo "public schema is not empty; nothing applied"
       exit 0
     fi
-    for f in /migrations/000*.sql; do
+    for f in /migrations/[0-9][0-9][0-9][0-9]_*.sql; do
       echo "applying $(basename "$f")"
       psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 -f "$f" > /dev/null
     done
