@@ -31,6 +31,12 @@ from `0002` onward follows the convention above.
 | 0007      | 04.5 / 07.4 | Agent audit entries always name the agent                  | SHARE ROW EXCLUSIVE (validated)         | Forward fix    |
 | 0008      | 07.3 / 04.5 | User identities + migration backfill                       | SHARE ROW EXCLUSIVE                     | Forward fix    |
 | 0009      | 07.3 / 04.5 | Domain-owned user roles with history                       | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0010      | 03.2        | Capacity guard on cohort updates                           | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0011      | 03.2        | Gate results cannot be truncated                           | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0012      | 03.2 / 03.4 | Outbox envelope (version, trace)                           | ACCESS EXCLUSIVE (short)                | Forward fix    |
+| 0013      | 01.4 / 04.5 | Access origin (payment or grant)                           | ACCESS EXCLUSIVE (short)                | Forward fix    |
+| 0014      | 03.2 / 03.4 | Assessments as verdict authority                           | ACCESS EXCLUSIVE on gate_results        | Forward fix    |
+| 0015      | 03.2 / 03.4 | Certificates                                               | SHARE ROW EXCLUSIVE                     | Forward fix    |
 
 ## Applying
 

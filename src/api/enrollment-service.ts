@@ -274,10 +274,6 @@ export async function submitEvidence(
     if (!enrollment || enrollment.studentId !== input.studentId) {
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
     }
-    if (!isActiveEnrollment(enrollment.state)) {
-      throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');
-    }
-
     const replay = await claimOrReplay(
       tx,
       input.idempotencyKey,
@@ -286,6 +282,10 @@ export async function submitEvidence(
       SubmitEvidenceResponse,
     );
     if (replay) return replay;
+
+    if (!isActiveEnrollment(enrollment.state)) {
+      throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');
+    }
 
     const mission = await tx.findMission(
       enrollment.contentVersionId,
@@ -435,9 +435,6 @@ export async function approveGate(
     const enrollment = await tx.lockEnrollment(input.enrollmentId);
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
-    if (!isActiveEnrollment(enrollment.state)) {
-      throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');
-    }
     if (enrollment.studentId === input.staffId) {
       throw new ApiError(
         'ACCESS_NOT_GRANTED',
@@ -453,6 +450,10 @@ export async function approveGate(
       ApproveGateResponse,
     );
     if (replay) return replay;
+
+    if (!isActiveEnrollment(enrollment.state)) {
+      throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');
+    }
 
     const assessment = await tx.findAssessment(input.request.assessmentId);
     if (
@@ -597,9 +598,14 @@ export async function issueCertificate(
       issuedAt,
     });
 
-    const completed = await tx.markEnrollmentCompleted(enrollment.id);
-    if (!completed) {
-      throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');
+    if (enrollment.state !== 'Completed') {
+      const completed = await tx.markEnrollmentCompleted(enrollment.id);
+      if (!completed) {
+        throw new ApiError(
+          'ENROLLMENT_NOT_ACTIVE',
+          'Enrollment is not active.',
+        );
+      }
     }
 
     await tx.recordEvent({

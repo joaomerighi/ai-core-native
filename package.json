@@ -28,7 +28,11 @@
     "a2a:manifest": "tsx scripts/build-agent-card.ts",
     "roles:grant": "tsx scripts/grant-role.ts",
     "access:grant": "tsx scripts/grant-access.ts",
-    "test:integration": "bash db/api-integration.sh"
+    "test:integration": "bash db/api-integration.sh",
+    "check:secrets": "secretlint \"**/*\"",
+    "check:sast": "uvx semgrep scan --config p/owasp-top-ten --error --quiet",
+    "check:provenance": "node scripts/check-provenance.mjs",
+    "sbom": "cyclonedx-npm --ignore-npm-errors --output-file sbom.cdx.json"
   },
   "dependencies": {
     "@clerk/hono": "^1.0.4",
@@ -42,9 +46,11 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.10",
+    "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@playwright/test": "^1.66.0",
     "@redocly/cli": "^2.90.0",
     "@resvg/resvg-js": "^2.6.2",
+    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@stoplight/prism-cli": "^5.16.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.15",
@@ -55,6 +61,7 @@
     "fast-check": "^4.11.0",
     "jsdom": "^31.1.0",
     "openapi-typescript": "^7.13.0",
+    "secretlint": "^14.1.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",

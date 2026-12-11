@@ -523,6 +523,7 @@ components:
         - EVIDENCE_ALREADY_ASSESSED
         - GATES_INCOMPLETE
         - GATE_ALREADY_APPROVED
+        - REQUEST_TIMEOUT
         - INTERNAL_ERROR
 
     Error:

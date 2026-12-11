@@ -30,6 +30,7 @@ import { ApiError } from './errors';
 import { newId } from './ids';
 import { rateLimitMiddleware } from './rate-limit';
 import { requireScope, requireStaff } from './scopes';
+import { timeoutMiddleware } from './timeout';
 
 export interface AppDependencies {
   store: EnrollmentStore;
@@ -125,6 +126,11 @@ export function createApp({ store, config }: AppDependencies) {
     }
     return key;
   };
+
+  app.use(
+    '/v1/*',
+    timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
+  );
 
   app.post('/v1/enrollments', requireScope('enrollment:write'), async (c) => {
     const key = c.req.header('idempotency-key');

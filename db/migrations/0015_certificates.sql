@@ -21,6 +21,25 @@ CREATE TABLE certificates (
     ON DELETE RESTRICT
 );
 
+-- A certificate only exists for a live or completed enrollment.
+CREATE FUNCTION enforce_certificate_enrollment_state() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+  st text;
+BEGIN
+  SELECT state INTO st FROM enrollments WHERE id = NEW.enrollment_id;
+  IF st NOT IN ('Active', 'AwaitingCertification', 'Completed') THEN
+    RAISE EXCEPTION 'certificate requires a live enrollment (%)', st
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_certificate_enrollment_state
+  BEFORE INSERT ON certificates
+  FOR EACH ROW EXECUTE FUNCTION enforce_certificate_enrollment_state();
+
 CREATE TRIGGER trg_certificates_append_only
   BEFORE UPDATE OR DELETE ON certificates
   FOR EACH ROW EXECUTE FUNCTION reject_mutation();

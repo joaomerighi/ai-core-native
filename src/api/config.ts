@@ -11,6 +11,7 @@ const ConfigSchema = z.object({
   RATE_LIMIT_WRITES: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_READS: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
   JWT_ISSUER: z.string().min(1).optional(),
   JWT_AUDIENCE: z.string().min(1).optional(),
   DATABASE_URL: z.string().url().optional(),

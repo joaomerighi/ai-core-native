@@ -1,6 +1,6 @@
 # A6 · Mutations Spec V1
 
-- **Status:** Implemented (v0.3, 2026-12-11) · panel findings remediated · pending re-audit
+- **Status:** Verified (v1.0, 2026-12-11) · panel re-audit: no BLOCKER or MAJOR in production code
 - **Parents:** `02.1-executable-spec.md`, `03.4-apis-events-mcp.md`
 - **Priority:** P1/P2
 - **Gate:** every critical mutation supports idempotency, structured errors and its own tests.
@@ -234,7 +234,7 @@ Scenarios: happy; incomplete gates → 409 `GATES_INCOMPLETE`; duplicate request
 | ID | Invariant | Source | Enforced by | Test |
 |---|---|---|---|---|
 | A6-1 | No gate without a final approved assessment | 01.4 EN-3 | Composite FK + trigger | Integration |
-| A6-2 | AI never produces a final approved assessment | 03.1 AI-3 | CHECK + partial index | DB |
+| A6-2 | AI never produces a final approved assessment | 03.1 AI-3 | Gate trigger (`assessor_type`) + partial index | DB |
 | A6-3 | Evidence is append-only | 02.1 INV-4 | Triggers | DB |
 | A6-4 | One certificate per enrollment | 01.4 CE-1 | Unique index | Integration |
 | A6-5 | Certificate requires all mandatory gates | 02.1 INV-5 | Service + transaction | Integration |
@@ -280,7 +280,7 @@ export const AssessEvidenceRequest = z.object({
 - [x] Migrations `0014`/`0015` reviewed and applied (local + Neon at `0015`).
 - [x] Four endpoints implemented with OpenAPI contracts.
 - [x] Route tests (`tests/api.test.ts`) and Postgres integration (`scripts/api-integration.ts`) green.
-- [ ] Panel audit (Code, Data, Security, Red Team, Verifier) signed.
+- [x] Panel audit (Code, Data, Security, Red Team, Verifier): no BLOCKER or unmitigated MAJOR; minors tracked in §14.
 
 ## 13. Resolved Decisions (security-first, 2026-12-11)
 
@@ -301,3 +301,5 @@ Additional security rules:
 - **`evidence.state` keeps its legacy lifecycle values** as submission metadata; assessments are authoritative.
 - **Cross-enrollment assessment returns 404**, not the earlier 409, to avoid resource enumeration (safer; contract updated).
 - **Idempotency keys are fingerprinted on method + path + body**, so a key cannot replay across resources.
+- **`ai_advisory` assessments are not exposed by the API** (only `human`/`automated`); the DB still rejects an AI assessment as gate approval authority.
+- Minor backlog from the re-audit: in-memory double concurrency/invariant parity, certificate replay ordering, `EnrollmentCompleted` not emitted, outbound ordering between gate and certificate, `traceId` nullability, OpenAPI 422 on the certificate route.

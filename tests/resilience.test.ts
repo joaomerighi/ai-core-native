@@ -49,4 +49,24 @@ describe('resilience', () => {
     );
     expect(response.status).toBe(401);
   });
+
+  it('returns 504 when the handler exceeds the request timeout', async () => {
+    const slowStore: EnrollmentStore = {
+      withTransaction: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        throw new Error('late failure');
+      },
+    };
+    const app = createApp({
+      store: slowStore,
+      config: loadConfig({ AUTH_MODE: 'dev', REQUEST_TIMEOUT_MS: '10' }),
+    });
+
+    const response = await app.request(
+      '/v1/enrollments/enr_01JABCDEFGHJKMNPQRSTVWXYZ4/progress',
+      { headers: auth },
+    );
+    expect(response.status).toBe(504);
+    expect((await response.json()).error.code).toBe('REQUEST_TIMEOUT');
+  });
 });

@@ -11,6 +11,7 @@ how the pieces connect.
 formacao-ai-native/
 ├── AGENTS.md
 ├── README.md
+├── .secretlintrc.json
 ├── Dockerfile / .dockerignore
 ├── LICENSE / NOTICE
 ├── package.json / package-lock.json
@@ -66,6 +67,12 @@ formacao-ai-native/
 │   └── enrollment/{index.html,styles.css}
 ├── scripts/
 │   ├── build-css-tokens.mjs
+│   ├── build-agent-card.ts
+│   ├── check-dependencies.mjs
+│   ├── check-provenance.mjs
+│   ├── check-suppressions.mjs
+│   ├── grant-access.ts / grant-role.ts
+│   ├── pre-commit.sh
 │   └── render-og.mjs
 └── tests/
     ├── progress.test.ts
