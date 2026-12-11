@@ -17,15 +17,16 @@ formacao-ai-native/
 ├── package.json / package-lock.json
 ├── tsconfig.json / tsconfig.build.json
 ├── biome.json
-├── .github/workflows/ci.yml
+├── .github/workflows/ci.yml / iac.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
-│   ├── migrations/0001..0021 + README.md
+│   ├── migrations/0001..0023 + README.md
 │   ├── seeds/dev.sql
 │   ├── queries/critical.sql
 │   ├── tests/invariants.sql
 │   ├── explain/2026-12-10.txt
 │   ├── examples/{expand-contract,rag}/
+│   ├── dr-read.ts / dr-rehearsal.sh / logical-backup.sh
 │   └── verify.sh
 ├── docs/
 │   ├── build/          # phase 05 documents
@@ -63,6 +64,7 @@ formacao-ai-native/
 │   └── prototype.spec.ts
 ├── evals/             # AI eval harness (types, scorers, runner, dataset)
 ├── perf/              # load/chaos scripts, k6 artifact and baselines
+├── infra/              # Terraform: bootstrap, optional release and edge
 ├── prototypes/
 │   └── enrollment/{index.html,styles.css}
 ├── scripts/
@@ -73,6 +75,8 @@ formacao-ai-native/
 │   ├── check-suppressions.mjs
 │   ├── grant-access.ts / grant-role.ts
 │   ├── pre-commit.sh
+│   ├── rls-check.ts
+│   ├── container-smoke.sh
 │   └── render-og.mjs
 └── tests/
     ├── progress.test.ts
