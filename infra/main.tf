@@ -1,10 +1,13 @@
 locals {
-  services = [
-    "run.googleapis.com",
-    "artifactregistry.googleapis.com",
-    "secretmanager.googleapis.com",
-    "iam.googleapis.com",
-  ]
+  services = concat(
+    [
+      "run.googleapis.com",
+      "artifactregistry.googleapis.com",
+      "secretmanager.googleapis.com",
+      "iam.googleapis.com",
+    ],
+    var.edge_enabled ? ["compute.googleapis.com"] : [],
+  )
 }
 
 resource "google_project_service" "enabled" {

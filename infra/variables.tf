@@ -53,3 +53,35 @@ variable "clerk_secret_key_secret_id" {
   type    = string
   default = "clerk-secret-key"
 }
+
+variable "edge_enabled" {
+  type        = bool
+  default     = false
+  description = "Create the global HTTPS load balancer and Cloud Armor edge. Requires a release and a domain."
+  validation {
+    condition     = !var.edge_enabled || var.release != null
+    error_message = "edge_enabled requires release inputs so the Cloud Run service exists."
+  }
+}
+
+variable "domain" {
+  type        = string
+  default     = null
+  description = "Public DNS name served by the edge certificate."
+  validation {
+    condition = var.edge_enabled ? (
+      var.domain != null && length(var.domain) <= 253 &&
+      can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    ) : true
+    error_message = "domain must be a lowercase DNS name when edge_enabled is true."
+  }
+}
+
+variable "edge_rate_limit_per_minute" {
+  type    = number
+  default = 600
+  validation {
+    condition     = var.edge_rate_limit_per_minute >= 1 && var.edge_rate_limit_per_minute <= 100000 && floor(var.edge_rate_limit_per_minute) == var.edge_rate_limit_per_minute
+    error_message = "edge_rate_limit_per_minute must be an integer from 1 to 100000."
+  }
+}

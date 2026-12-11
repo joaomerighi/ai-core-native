@@ -16,3 +16,12 @@ output "secret_ids" {
     clerk_secret_key = google_secret_manager_secret.clerk_secret_key.secret_id
   }
 }
+
+output "edge_ip" {
+  value       = one(google_compute_global_address.edge[*].address)
+  description = "Static IPv4 for DNS A records when the edge is enabled."
+}
+
+output "edge_domain" {
+  value = var.edge_enabled ? var.domain : null
+}
