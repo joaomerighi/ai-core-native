@@ -8,3 +8,8 @@ e2e
 test-results
 playwright-report
 *.md
+.env*
+.neon
+coverage
+test-results
+playwright-report

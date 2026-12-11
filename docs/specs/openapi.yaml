@@ -17,7 +17,7 @@ info:
 servers:
   - url: https://api.formacao-ai-native.example
     description: Production
-  - url: http://localhost:3000
+  - url: http://localhost:8080
     description: Local
 tags:
   - name: Enrollments
@@ -26,6 +26,24 @@ security:
   - bearerAuth: []
 
 paths:
+  /healthz:
+    get:
+      tags: [Operations]
+      operationId: health
+      summary: Liveness probe
+      security: []
+      responses:
+        '200':
+          description: Service is alive.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
   /v1/enrollments:
     post:
       tags: [Enrollments]

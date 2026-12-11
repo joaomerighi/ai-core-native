@@ -27,6 +27,17 @@
       "tags": [
         "progress",
         "enrollment"
+      ],
+      "securityRequirements": [
+        {
+          "schemes": {
+            "oauth2": {
+              "list": [
+                "enrollment:read"
+              ]
+            }
+          }
+        }
       ]
     },
     {
@@ -36,6 +47,17 @@
       "tags": [
         "search",
         "content"
+      ],
+      "securityRequirements": [
+        {
+          "schemes": {
+            "oauth2": {
+              "list": [
+                "course:read"
+              ]
+            }
+          }
+        }
       ]
     },
     {
@@ -45,6 +67,17 @@
       "tags": [
         "evidence",
         "draft"
+      ],
+      "securityRequirements": [
+        {
+          "schemes": {
+            "oauth2": {
+              "list": [
+                "evidence:draft"
+              ]
+            }
+          }
+        }
       ]
     }
   ],
@@ -66,19 +99,31 @@
   },
   "securityRequirements": [
     {
-      "oauth2": [
-        "course:read"
-      ]
+      "schemes": {
+        "oauth2": {
+          "list": [
+            "course:read"
+          ]
+        }
+      }
     },
     {
-      "oauth2": [
-        "enrollment:read"
-      ]
+      "schemes": {
+        "oauth2": {
+          "list": [
+            "enrollment:read"
+          ]
+        }
+      }
     },
     {
-      "oauth2": [
-        "evidence:draft"
-      ]
+      "schemes": {
+        "oauth2": {
+          "list": [
+            "evidence:draft"
+          ]
+        }
+      }
     }
   ]
 }

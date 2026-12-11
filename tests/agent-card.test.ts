@@ -75,7 +75,7 @@ describe('agent card', () => {
   it('advertises exactly the registered scopes', () => {
     const advertised = new Set(
       AGENT_CARD.securityRequirements.flatMap((requirement) =>
-        Object.values(requirement).flat(),
+        Object.values(requirement.schemes).flatMap((scheme) => scheme.list),
       ),
     );
     expect([...advertised].sort()).toEqual([...AGENT_SCOPES].sort());
@@ -105,5 +105,18 @@ describe('agent card', () => {
       restEndpoint: '/v1/enrollments',
     };
     expect(AgentCapability.safeParse(badEndpoint).success).toBe(false);
+  });
+
+  it('binds each skill to its capability scope', () => {
+    for (const capability of AGENT_CAPABILITIES) {
+      const skill = AGENT_CARD.skills.find(
+        (candidate) => candidate.id === capability.id,
+      );
+      const scopes =
+        skill?.securityRequirements?.flatMap((requirement) =>
+          Object.values(requirement.schemes).flatMap((scheme) => scheme.list),
+        ) ?? [];
+      expect(scopes).toEqual([capability.scope]);
+    }
   });
 });

@@ -68,6 +68,15 @@ export const AGENT_CAPABILITIES = z.array(AgentCapability).parse([
 ]);
 
 /** A2A v1.0 skill shape (standard fields only). */
+export const SecurityRequirement = z
+  .object({
+    schemes: z.record(
+      z.string(),
+      z.object({ list: z.array(z.string()).min(1) }).strict(),
+    ),
+  })
+  .strict();
+
 export const A2aSkill = z
   .object({
     id: z.string().min(1),
@@ -77,6 +86,7 @@ export const A2aSkill = z
     examples: z.array(z.string()).optional(),
     inputModes: z.array(z.string()).optional(),
     outputModes: z.array(z.string()).optional(),
+    securityRequirements: z.array(SecurityRequirement).optional(),
   })
   .strict();
 
@@ -122,9 +132,7 @@ export const A2aAgentCard = z
         })
         .strict(),
     ),
-    securityRequirements: z
-      .array(z.record(z.string(), z.array(z.string())))
-      .min(1),
+    securityRequirements: z.array(SecurityRequirement).min(1),
   })
   .strict();
 
@@ -152,6 +160,9 @@ export function buildAgentCard(): A2aAgentCard {
       name: capability.name,
       description: capability.description,
       tags: capability.tags,
+      securityRequirements: [
+        { schemes: { oauth2: { list: [capability.scope] } } },
+      ],
     })),
     securitySchemes: {
       oauth2: {
@@ -166,7 +177,9 @@ export function buildAgentCard(): A2aAgentCard {
       },
     },
     // Any one of the registered scopes can satisfy a call.
-    securityRequirements: AGENT_SCOPES.map((scope) => ({ oauth2: [scope] })),
+    securityRequirements: AGENT_SCOPES.map((scope) => ({
+      schemes: { oauth2: { list: [scope] } },
+    })),
   });
 }
 

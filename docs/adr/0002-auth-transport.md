@@ -5,6 +5,8 @@
 - **Deciders:** João
 - **Related:** `02.1-executable-spec.md` (§14 Resolved Decisions)
 
+> **Superseded by ADR-0010** for the provider choice. The rejection of Clerk below no longer applies; the token model still does.
+
 ## Context
 
 The frontend and the API are deployed separately. We need an auth model that is

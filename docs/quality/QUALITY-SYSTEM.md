@@ -165,4 +165,4 @@ Never use an agent for what a script can decide. Never trust a script for what r
 | CI pipeline | `.github/workflows/ci.yml` |
 | Contract example tests | `tests/contracts.test.ts` |
 | Phase exit checklist | `docs/quality/PHASE-EXIT-CHECKLIST.md` |
-| Next application | Phase 04 before any UI work |
+| Next application | Phase 06 exit audit |
