@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liveness probe */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments": {
         parameters: {
             query?: never;
@@ -119,7 +136,7 @@ export interface components {
             updatedAt: string;
         };
         /** @enum {string} */
-        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "INTERNAL_ERROR";
+        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INTERNAL_ERROR";
         Error: {
             code: components["schemas"]["ErrorCode"];
             message: string;
@@ -241,6 +258,15 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description Request body exceeds 64 KB. */
+        PayloadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Rate limit exceeded. */
         TooManyRequests: {
             headers: {
@@ -282,6 +308,29 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service is alive. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "ok";
+                    };
+                };
+            };
+        };
+    };
     createEnrollment: {
         parameters: {
             query?: never;
@@ -309,6 +358,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["CohortNotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["UnprocessableEntity"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];

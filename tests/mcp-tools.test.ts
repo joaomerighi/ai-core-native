@@ -67,4 +67,17 @@ describe('MCP tool catalog', () => {
       draft?.input.safeParse({ ...base, commitRef: 'x'.repeat(101) }).success,
     ).toBe(false);
   });
+
+  it('preserves Zod constraints in the generated JSON Schema', () => {
+    const manifest = buildMcpManifest();
+    const draft = manifest.find((tool) => tool.name === 'draft_evidence');
+    expect(draft).toBeTruthy();
+    const schema = draft?.inputSchema as {
+      required?: string[];
+      properties?: Record<string, { maxLength?: number }>;
+    };
+    expect(schema.required).toContain('enrollmentId');
+    expect(schema.properties?.['summary']?.maxLength).toBe(2000);
+    expect(schema.properties?.['commitRef']?.maxLength).toBe(100);
+  });
 });

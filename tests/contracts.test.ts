@@ -6,6 +6,7 @@ import {
   CreateEnrollmentRequest,
   EnrollmentResponse,
   ERROR_STATUS,
+  ErrorCode,
   ErrorResponse,
   ProgressResponse,
 } from '../src/contracts/enrollment';
@@ -109,5 +110,10 @@ describe('OpenAPI examples match the Zod contracts', () => {
         }
       }
     }
+  });
+
+  it('keeps the OpenAPI error enum in sync with the Zod contract', () => {
+    const openapiCodes = doc.components.schemas.ErrorCode.enum as string[];
+    expect([...openapiCodes].sort()).toEqual([...ErrorCode.options].sort());
   });
 });

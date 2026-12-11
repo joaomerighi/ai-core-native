@@ -13,6 +13,7 @@ interface IdempotencyRecord {
   requestHash: string;
   status: number;
   body: unknown;
+  expiresAt: number;
 }
 
 const EMPTY_PROGRESS: ProgressSnapshot = {
@@ -39,7 +40,13 @@ export class InMemoryStore implements EnrollmentStore {
   progress = new Map<string, ProgressSnapshot>();
   identities = new Map<string, UserId>();
   roles = new Map<string, Role[]>();
-  events: Array<{ eventType: string; aggregateId: string }> = [];
+  events: Array<{
+    eventId: string;
+    eventType: string;
+    aggregateId: string;
+    published: boolean;
+  }> = [];
+  revokedAccess = new Set<string>();
 
   private key(key: string, studentId: UserId): string {
     return `${key}:${studentId}`;
@@ -55,6 +62,7 @@ export class InMemoryStore implements EnrollmentStore {
       identities: this.identities,
       roles: this.roles,
       events: this.events,
+      revokedAccess: this.revokedAccess,
     });
     try {
       return await fn(this.tx());
@@ -67,6 +75,7 @@ export class InMemoryStore implements EnrollmentStore {
       this.identities = snapshot.identities;
       this.roles = snapshot.roles;
       this.events = snapshot.events;
+      this.revokedAccess = snapshot.revokedAccess;
       throw error;
     }
   }
@@ -76,8 +85,13 @@ export class InMemoryStore implements EnrollmentStore {
       claimIdempotency: async (key, studentId, requestHash) => {
         const id = this.key(key, studentId);
         const existing = this.idempotency.get(id);
-        if (!existing) {
-          this.idempotency.set(id, { requestHash, status: 0, body: null });
+        if (!existing || existing.expiresAt <= Date.now()) {
+          this.idempotency.set(id, {
+            requestHash,
+            status: 0,
+            body: null,
+            expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+          });
           return { kind: 'claimed' };
         }
         if (existing.requestHash !== requestHash) return { kind: 'reused' };
@@ -93,8 +107,10 @@ export class InMemoryStore implements EnrollmentStore {
         this.idempotency.set(id, { ...existing, status, body });
       },
 
-      hasAccess: async (studentId, courseId) =>
-        this.access.has(`${studentId}:${courseId}`),
+      hasAccess: async (studentId, courseId) => {
+        const key = `${studentId}:${courseId}`;
+        return this.access.has(key) && !this.revokedAccess.has(key);
+      },
 
       lockCohort: async (cohortId) => this.cohorts.get(cohortId) ?? null,
 
@@ -151,9 +167,19 @@ export class InMemoryStore implements EnrollmentStore {
 
       recordEnrollmentActivated: async (enrollment) => {
         this.events.push({
+          eventId: newId('evt'),
           eventType: 'EnrollmentActivated',
           aggregateId: enrollment.id,
+          published: false,
         });
+      },
+
+      publishPendingEvents: async (limit) => {
+        const pending = this.events
+          .filter((event) => !event.published)
+          .slice(0, limit);
+        for (const event of pending) event.published = true;
+        return pending.map((event) => event.eventId);
       },
     };
   }

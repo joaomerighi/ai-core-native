@@ -98,6 +98,8 @@ export function createApp({ store, config }: AppDependencies) {
       requestHash: createHash('sha256').update(raw).digest('hex'),
     });
 
+    if (result.status === 201)
+      c.header('Location', `/v1/enrollments/${result.body.id}`);
     return c.json(result.body, result.status as ContentfulStatusCode);
   });
 

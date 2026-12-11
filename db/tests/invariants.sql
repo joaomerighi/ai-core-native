@@ -122,6 +122,11 @@ SELECT assert_raises($$
   VALUES ('seed-key-1', 'usr_00000000000000000000000001', 'x', 'succeeded', 201, '{}'::jsonb, now())
 $$, 'idempotency_keys_pkey');
 
+-- INV-8: one student row per user (PK).
+SELECT assert_raises($$
+  INSERT INTO students (id) VALUES ('usr_00000000000000000000000001')
+$$, 'students_pkey');
+
 -- Capacity cannot be lowered below active enrollments (0010).
 INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
 VALUES ('enr_10000000000000000000000010', 'usr_00000000000000000000000004',

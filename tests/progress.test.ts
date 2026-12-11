@@ -13,10 +13,32 @@ describe('progressPercent', () => {
 
   it('stays within 0..100 for any input (INV-11)', () => {
     fc.assert(
-      fc.property(fc.nat(200), fc.nat(200), (approved, mandatory) => {
-        const percent = progressPercent(approved, mandatory);
-        return percent >= 0 && percent <= 100;
-      }),
+      fc.property(
+        fc.oneof(
+          fc.nat(200),
+          fc.integer({ min: -1000, max: 0 }),
+          fc.double({
+            noNaN: false,
+            noDefaultInfinity: false,
+            min: -1e6,
+            max: 1e6,
+          }),
+        ),
+        fc.oneof(
+          fc.nat(200),
+          fc.integer({ min: -1000, max: 0 }),
+          fc.double({
+            noNaN: false,
+            noDefaultInfinity: false,
+            min: -1e6,
+            max: 1e6,
+          }),
+        ),
+        (approved, mandatory) => {
+          const percent = progressPercent(approved, mandatory);
+          return percent >= 0 && percent <= 100;
+        },
+      ),
     );
   });
 
@@ -24,7 +46,7 @@ describe('progressPercent', () => {
     fc.assert(
       fc.property(
         fc.nat(100),
-        fc.integer({ min: 1, max: 200 }),
+        fc.integer({ min: 0, max: 200 }),
         (approved, mandatory) => {
           return (
             progressPercent(approved + 1, mandatory) >=

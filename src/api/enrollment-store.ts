@@ -89,6 +89,7 @@ export interface EnrollmentTx {
   }): Promise<ProvisionedUser>;
   getRoles(userId: UserId): Promise<Role[]>;
   recordEnrollmentActivated(enrollment: EnrollmentRecord): Promise<void>;
+  publishPendingEvents(limit: number): Promise<string[]>;
 }
 
 export interface EnrollmentStore {

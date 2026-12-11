@@ -1,155 +1,351 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
-import { createEnrollment, readProgress } from '../src/api/enrollment-service';
+import { createApp } from '../src/api/app';
+import { loadConfig } from '../src/api/config';
 import { newId } from '../src/api/ids';
 import { PostgresStore } from '../src/api/postgres-store';
+import { grantRole } from '../src/api/user-roles';
 import type { UserId } from '../src/contracts/enrollment';
+import { DomainEvent } from '../src/contracts/events';
 
 const connectionString = process.env['DATABASE_URL'];
 if (!connectionString) throw new Error('DATABASE_URL is required');
 
 const pool = new Pool({ connectionString });
 const store = new PostgresStore(pool);
+const app = createApp({
+  store,
+  config: loadConfig({ AUTH_MODE: 'dev' } as NodeJS.ProcessEnv),
+});
 
 const student = 'usr_00000000000000000000000001' as UserId;
 const other = 'usr_00000000000000000000000002' as UserId;
 const third = 'usr_00000000000000000000000003' as UserId;
+const fourth = 'usr_00000000000000000000000004' as UserId;
+const fifth = 'usr_00000000000000000000000005' as UserId;
+const sixth = 'usr_00000000000000000000000006' as UserId;
 const course = 'crs_00000000000000000000000001';
 const version = 'cv_00000000000000000000000001';
+
 const pass = (label: string) => console.log(`PASS ${label}`);
 
-const errorCode = (expected: string) => (error: unknown) => {
-  assert.equal((error as { code?: string }).code, expected);
-  return true;
+const auth = (user: string, role = 'student') => ({
+  authorization: `Bearer dev:${user}:${role}`,
+  'content-type': 'application/json',
+});
+
+const createCohort = async (capacity: number): Promise<string> => {
+  const id = newId('coh');
+  await pool.query(
+    `INSERT INTO cohorts (id, course_id, content_version_id, modality, capacity, starts_at, ends_at)
+     VALUES ($1, $2, $3, 'self_paced', $4, now() - interval '1 day', now() + interval '1 day')`,
+    [id, course, version, capacity],
+  );
+  return id;
+};
+
+const post = (cohortId: string, key: string, user: UserId | string = student) =>
+  app.request('/v1/enrollments', {
+    method: 'POST',
+    headers: { ...auth(user), 'idempotency-key': key },
+    body: JSON.stringify({ cohortId }),
+  });
+
+const progress = (
+  enrollmentId: string,
+  user: UserId | string = student,
+  extra = {},
+) =>
+  app.request(`/v1/enrollments/${enrollmentId}/progress`, {
+    headers: { ...auth(user), ...extra },
+  });
+
+const insertEvidence = async (
+  enrollmentId: string,
+  mission: string,
+): Promise<string> => {
+  const id = newId('evd');
+  await pool.query(
+    `INSERT INTO evidence
+       (id, enrollment_id, content_version_id, mission_id, version, commit_ref,
+        artifact, summary, confidence, state, submitted_at, verified_by)
+     VALUES ($1, $2, $3, $4, 1, 'abc1234', 'docs/SPEC.md',
+             'Integration evidence summary with enough characters.', 2, 'Approved', now(), 'automated')`,
+    [id, enrollmentId, version, mission],
+  );
+  return id;
+};
+
+const recordGate = async (
+  enrollmentId: string,
+  mission: string,
+  state: 'Approved' | 'Failed',
+): Promise<void> => {
+  const evidenceId = await insertEvidence(enrollmentId, mission);
+  await pool.query(
+    `INSERT INTO gate_results
+       (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
+     VALUES ($1, $2, $3, $4, $5, 'automated')`,
+    [enrollmentId, version, mission, evidenceId, state],
+  );
 };
 
 try {
-  const cohortId = newId('coh');
-  await pool.query(
-    `INSERT INTO cohorts (id, course_id, content_version_id, modality, capacity, starts_at, ends_at)
-     VALUES ($1, $2, $3, 'self_paced', 2, now() - interval '1 day', now() + interval '1 day')`,
-    [cohortId, course, version],
-  );
-
+  // ---------------------------------------------------------------- enrollment
+  const cohortId = await createCohort(2);
   const key = newId('idem');
-  const first = await createEnrollment(store, {
-    studentId: student,
-    cohortId,
-    idempotencyKey: key,
-    requestHash: 'hash-a',
-  });
-  assert.equal(first.status, 201);
-  assert.equal(first.body.state, 'Active');
-  assert.equal(first.body.contentVersionId, version);
-  pass('create enrollment (201)');
 
-  const replay = await createEnrollment(store, {
-    studentId: student,
-    cohortId,
-    idempotencyKey: key,
-    requestHash: 'hash-a',
-  });
+  const created = await post(cohortId, key);
+  assert.equal(created.status, 201);
+  const createdBody = await created.json();
+  assert.equal(createdBody.state, 'Active');
+  assert.equal(createdBody.contentVersionId, version);
+  assert.equal(
+    created.headers.get('location'),
+    `/v1/enrollments/${createdBody.id}`,
+  );
+  pass('create 201 with Location');
+
+  const replay = await post(cohortId, key);
   assert.equal(replay.status, 200);
-  assert.deepEqual(replay.body, first.body);
-  pass('idempotent replay (200, same body)');
+  assert.deepEqual(await replay.json(), createdBody);
+  pass('idempotent replay 200');
 
-  await assert.rejects(
-    () =>
-      createEnrollment(store, {
-        studentId: student,
-        cohortId,
-        idempotencyKey: newId('idem'),
-        requestHash: 'hash-b',
-      }),
-    errorCode('ENROLLMENT_ALREADY_ACTIVE'),
-  );
-  pass('duplicate active enrollment rejected');
-
-  await createEnrollment(store, {
-    studentId: other,
-    cohortId,
-    idempotencyKey: newId('idem'),
-    requestHash: 'hash-c',
+  const otherCohort = await createCohort(2);
+  const reused = await app.request('/v1/enrollments', {
+    method: 'POST',
+    headers: { ...auth(student), 'idempotency-key': key },
+    body: JSON.stringify({ cohortId: otherCohort }),
   });
-  pass('second seat taken');
+  assert.equal(reused.status, 422);
+  pass('reused key with different body 422');
 
-  await assert.rejects(
-    () =>
-      createEnrollment(store, {
-        studentId: third,
-        cohortId,
-        idempotencyKey: newId('idem'),
-        requestHash: 'hash-d',
-      }),
-    errorCode('COHORT_FULL'),
-  );
-  pass('capacity enforced (COHORT_FULL)');
+  assert.equal((await post(cohortId, newId('idem'))).status, 409);
+  pass('duplicate active enrollment 409');
 
-  const progress = await readProgress(store, {
-    enrollmentId: first.body.id,
-    user: { userId: student, role: 'student' },
-  });
-  assert.equal(progress.status, 200);
-  assert.equal(progress.body.progress.mandatoryGates, 45);
-  assert.equal(progress.body.progress.approvedGates, 0);
-  assert.equal(progress.body.progress.percent, 0);
-  assert.ok(progress.etag.startsWith('"'));
-  pass('derived progress (0/45) with ETag');
+  assert.equal((await post(cohortId, newId('idem'), other)).status, 201);
+  const full = await post(cohortId, newId('idem'), third);
+  assert.equal(full.status, 409);
+  assert.equal((await full.json()).error.code, 'COHORT_FULL');
+  pass('capacity 409');
 
-  await assert.rejects(
-    () =>
-      readProgress(store, {
-        enrollmentId: first.body.id,
-        user: { userId: other, role: 'student' },
-      }),
-    errorCode('ENROLLMENT_NOT_FOUND'),
-  );
-  pass('non-owner read hidden behind 404');
-
-  const outbox = await pool.query<{ count: number }>(
-    `SELECT count(*)::int AS count FROM outbox
-      WHERE aggregate_id = $1 AND event_type = 'EnrollmentActivated'`,
-    [first.body.id],
-  );
-  assert.equal(outbox.rows[0]?.count, 1);
-  pass('EnrollmentActivated written to the outbox');
-
-  const audit = await pool.query<{ count: number }>(
-    `SELECT count(*)::int AS count FROM audit_log
-      WHERE resource_id = $1 AND action = 'enrollment.created'`,
-    [first.body.id],
-  );
-  assert.equal(audit.rows[0]?.count, 1);
-  pass('enrollment creation audited');
-
-  const provisioned = await store.withTransaction((tx) =>
-    tx.findOrProvisionUser({
-      provider: 'clerk',
-      subject: 'integration_subject',
-      email: null,
-    }),
-  );
-  const provisionedAgain = await store.withTransaction((tx) =>
-    tx.findOrProvisionUser({
-      provider: 'clerk',
-      subject: 'integration_subject',
-      email: null,
-    }),
-  );
-  assert.equal(provisioned.created, true);
-  assert.equal(provisionedAgain.created, false);
-  assert.equal(provisionedAgain.userId, provisioned.userId);
-  pass('JIT provisioning is idempotent');
+  // ---------------------------------------------------------------- progress
+  const before = await progress(createdBody.id);
+  assert.equal(before.status, 200);
+  const beforeBody = await before.json();
+  assert.equal(beforeBody.progress.mandatoryGates, 45);
+  assert.equal(beforeBody.progress.percent, 0);
+  pass('progress before gates (0/45)');
 
   await pool.query(
-    `INSERT INTO user_roles (user_id, role, granted_by) VALUES ($1, 'instructor', 'system')`,
-    [provisioned.userId],
+    "UPDATE missions_projection SET mandatory = false WHERE id = 'p03'",
   );
-  const roles = await store.withTransaction((tx) =>
-    tx.getRoles(provisioned.userId),
+  await recordGate(createdBody.id, 'p01', 'Approved');
+  await recordGate(createdBody.id, 'p02', 'Failed');
+  await recordGate(createdBody.id, 'p03', 'Approved');
+  await recordGate(createdBody.id, 'p16', 'Approved');
+
+  const after = await progress(createdBody.id);
+  const afterBody = await after.json();
+  assert.equal(afterBody.progress.mandatoryGates, 44);
+  assert.equal(afterBody.progress.approvedGates, 2);
+  assert.equal(afterBody.progress.percent, 4);
+  const tier = (n: number) =>
+    afterBody.progress.byTier.find((row: { tier: number }) => row.tier === n);
+  assert.deepEqual(tier(1), { tier: 1, approved: 1, total: 14 });
+  assert.deepEqual(tier(2), { tier: 2, approved: 1, total: 16 });
+  assert.deepEqual(tier(3), { tier: 3, approved: 0, total: 14 });
+  const gateState = (id: string) =>
+    afterBody.progress.missions.find(
+      (mission: { missionId: string }) => mission.missionId === id,
+    )?.gateState;
+  assert.equal(gateState('p01'), 'Approved');
+  assert.equal(gateState('p02'), 'Failed');
+  assert.equal(gateState('p03'), 'Approved');
+  assert.equal(gateState('p04'), 'Available');
+  const maxVerified = await pool.query<{ at: Date }>(
+    'SELECT max(verified_at) AS at FROM gate_results WHERE enrollment_id = $1',
+    [createdBody.id],
   );
-  assert.deepEqual(roles, ['instructor']);
-  pass('roles are read from the domain table');
+  assert.ok(
+    new Date(afterBody.updatedAt) >= new Date(maxVerified.rows[0]?.at ?? 0),
+  );
+  pass('progress derivation with approved, failed and non-mandatory gates');
+
+  const etag = after.headers.get('etag');
+  assert.ok(etag);
+  assert.equal(
+    (await progress(createdBody.id, student, { 'if-none-match': etag })).status,
+    304,
+  );
+  pass('ETag revalidation 304');
+
+  assert.equal((await progress(createdBody.id, other)).status, 404);
+  pass('non-owner 404');
+
+  assert.equal(
+    (await app.request(`/v1/enrollments/${createdBody.id}/progress`)).status,
+    401,
+  );
+  pass('unauthenticated 401');
+
+  assert.equal((await progress('not-an-id')).status, 404);
+  pass('invalid id 404');
+
+  // ---------------------------------------------------------------- idempotency edges
+  await pool.query(
+    "UPDATE idempotency_keys SET expires_at = now() - interval '1 day' WHERE key = $1 AND student_id = $2",
+    [key, student],
+  );
+  const expired = await post(cohortId, key);
+  assert.equal(expired.status, 409);
+  pass('expired key is re-claimed (409 duplicate, not replay)');
+
+  const inProgressKey = newId('idem');
+  const inProgressCohort = await createCohort(5);
+  const inProgressHash = createHash('sha256')
+    .update(JSON.stringify({ cohortId: inProgressCohort }))
+    .digest('hex');
+  await pool.query(
+    `INSERT INTO idempotency_keys (key, student_id, request_hash, state, expires_at)
+     VALUES ($1, $2, $3, 'in_progress', now() + interval '1 day')`,
+    [inProgressKey, fourth, inProgressHash],
+  );
+  const inProgress = await post(inProgressCohort, inProgressKey, fourth);
+  assert.equal(inProgress.status, 409);
+  assert.equal(
+    (await inProgress.json()).error.code,
+    'IDEMPOTENCY_KEY_IN_PROGRESS',
+  );
+  pass('in-progress key 409');
+
+  // ---------------------------------------------------------------- access + concurrency
+  await pool.query(
+    "UPDATE access_projection SET state = 'revoked', revoked_at = now() WHERE user_id = $1 AND course_id = $2",
+    [sixth, course],
+  );
+  assert.equal(
+    (await post(await createCohort(5), newId('idem'), sixth)).status,
+    403,
+  );
+  pass('revoked access 403');
+
+  const raceCohort = await createCohort(1);
+  const race = await Promise.all([
+    post(raceCohort, newId('idem'), fourth),
+    post(raceCohort, newId('idem'), fifth),
+  ]);
+  assert.deepEqual(race.map((response) => response.status).sort(), [201, 409]);
+  pass('concurrent last seat: one 201, one 409');
+
+  const oversized = await app.request('/v1/enrollments', {
+    method: 'POST',
+    headers: { ...auth(student), 'idempotency-key': newId('idem') },
+    body: JSON.stringify({ cohortId, pad: 'x'.repeat(70_000) }),
+  });
+  assert.equal(oversized.status, 413);
+  pass('413 oversized body');
+
+  // ---------------------------------------------------------------- provisioning
+  const firstIdentity = await store.withTransaction((tx) =>
+    tx.findOrProvisionUser({
+      provider: 'clerk',
+      subject: 'email_a',
+      email: 'dup@example.com',
+    }),
+  );
+  const secondIdentity = await store.withTransaction((tx) =>
+    tx.findOrProvisionUser({
+      provider: 'clerk',
+      subject: 'email_b',
+      email: 'dup@example.com',
+    }),
+  );
+  assert.equal(firstIdentity.created, true);
+  assert.equal(secondIdentity.created, true);
+  assert.notEqual(secondIdentity.userId, firstIdentity.userId);
+  const secondEmail = await pool.query<{ email: string | null }>(
+    'SELECT email FROM users WHERE id = $1',
+    [secondIdentity.userId],
+  );
+  assert.equal(secondEmail.rows[0]?.email, null);
+  pass('duplicate email does not 500 and does not link accounts');
+
+  // ---------------------------------------------------------------- roles
+  const rolesUser = (
+    await store.withTransaction((tx) =>
+      tx.findOrProvisionUser({
+        provider: 'clerk',
+        subject: 'roles_user',
+        email: null,
+      }),
+    )
+  ).userId;
+  await grantRole(pool, {
+    userId: rolesUser,
+    role: 'instructor',
+    grantedBy: student,
+  });
+  assert.deepEqual(
+    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
+    ['instructor'],
+  );
+  await grantRole(pool, {
+    userId: rolesUser,
+    role: 'admin',
+    grantedBy: student,
+  });
+  assert.deepEqual(
+    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
+    ['admin'],
+  );
+  await pool.query(
+    'UPDATE user_roles SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
+    [rolesUser],
+  );
+  assert.deepEqual(
+    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
+    [],
+  );
+  pass('role grant replaces the previous one and revocation takes effect');
+
+  // ---------------------------------------------------------------- outbox + audit
+  const outboxRow = await pool.query(
+    `SELECT * FROM outbox WHERE aggregate_id = $1 AND event_type = 'EnrollmentActivated' LIMIT 1`,
+    [createdBody.id],
+  );
+  assert.equal(outboxRow.rowCount, 1);
+  const row = outboxRow.rows[0];
+  const envelope = {
+    eventId: row.event_id,
+    eventType: row.event_type,
+    eventVersion: row.event_version,
+    occurredAt: row.occurred_at.toISOString(),
+    aggregateType: row.aggregate_type,
+    aggregateId: row.aggregate_id,
+    aggregateVersion: row.aggregate_version,
+    data: row.payload,
+  };
+  assert.equal(DomainEvent.safeParse(envelope).success, true);
+  const published = await store.withTransaction((tx) =>
+    tx.publishPendingEvents(1000),
+  );
+  assert.ok(published.includes(row.event_id));
+  const publishedRow = await pool.query<{ published_at: Date | null }>(
+    'SELECT published_at FROM outbox WHERE event_id = $1',
+    [row.event_id],
+  );
+  assert.ok(publishedRow.rows[0]?.published_at);
+  pass('outbox envelope valid and relayed');
+
+  const audit = await pool.query<{ actor_type: string; actor_id: string }>(
+    "SELECT actor_type, actor_id FROM audit_log WHERE resource_id = $1 AND action = 'enrollment.created'",
+    [createdBody.id],
+  );
+  assert.equal(audit.rows[0]?.actor_type, 'user');
+  assert.equal(audit.rows[0]?.actor_id, student);
+  pass('audit actor recorded');
 
   console.log('ALL API INTEGRATION CHECKS PASSED');
 } finally {

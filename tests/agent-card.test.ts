@@ -87,6 +87,14 @@ describe('agent card', () => {
     expect(flowScopes.sort()).toEqual([...AGENT_SCOPES].sort());
   });
 
+  it('keeps the agent scopes in sync with OpenAPI', () => {
+    const oauthScopes = Object.keys(
+      openapi.components.securitySchemes.oauth2.flows.authorizationCode
+        .scopes ?? {},
+    );
+    expect(oauthScopes.sort()).toEqual([...AGENT_SCOPES].sort());
+  });
+
   it('has unique capability and skill ids in the same order', () => {
     const capabilityIds = AGENT_CAPABILITIES.map((capability) => capability.id);
     expect(new Set(capabilityIds).size).toBe(capabilityIds.length);

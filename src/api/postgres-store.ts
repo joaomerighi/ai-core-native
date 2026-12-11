@@ -171,6 +171,27 @@ export class PostgresStore implements EnrollmentStore {
         return result.rows.map((row) => row.role);
       },
 
+      publishPendingEvents: async (limit) => {
+        const result = await client.query<{ event_id: string }>(
+          `WITH pending AS (
+             SELECT id FROM outbox
+              WHERE published_at IS NULL
+                AND dead_lettered_at IS NULL
+                AND next_attempt_at <= now()
+              ORDER BY next_attempt_at
+              LIMIT $1
+              FOR UPDATE SKIP LOCKED
+           )
+           UPDATE outbox o
+              SET published_at = now(), attempts = o.attempts + 1
+             FROM pending
+            WHERE o.id = pending.id
+            RETURNING o.event_id`,
+          [limit],
+        );
+        return result.rows.map((row) => row.event_id);
+      },
+
       recordEnrollmentActivated: async (enrollment) => {
         const eventId = newId('evt');
         await client.query(
