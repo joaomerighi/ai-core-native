@@ -1,0 +1,9 @@
+project_id = "your-project-id"
+region     = "us-central1"
+# Synthetic scan inputs only. Omit release for the first bootstrap.
+release = {
+  image                 = "us-central1-docker.pkg.dev/your-project-id/core-ai-native/api@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  database_version      = "1"
+  clerk_version         = "1"
+  clerk_publishable_key = "pk_live_placeholder"
+}

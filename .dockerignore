@@ -11,5 +11,7 @@ playwright-report
 .env*
 .neon
 coverage
-test-results
-playwright-report
+infra
+**/*.tfstate*
+**/*.tfvars*
+**/*.tfplan*
