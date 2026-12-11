@@ -5,6 +5,9 @@ import { createApp } from '../src/api/app';
 import { loadConfig } from '../src/api/config';
 import { newId } from '../src/api/ids';
 import { PostgresStore } from '../src/api/postgres-store';
+import { sharedQuota } from '../src/api/rate-limit';
+import { runWithUser } from '../src/api/request-context';
+import { assertRuntimeRole } from '../src/api/runtime-role';
 import { grantRole } from '../src/api/user-roles';
 import type { UserId } from '../src/contracts/enrollment';
 import { DomainEvent } from '../src/contracts/events';
@@ -13,9 +16,18 @@ const connectionString = process.env['DATABASE_URL'];
 if (!connectionString) throw new Error('DATABASE_URL is required');
 
 const pool = new Pool({ connectionString });
-const store = new PostgresStore(pool);
+const runtimeUrl = process.env['TEST_RUNTIME_URL'];
+if (!runtimeUrl) throw new Error('TEST_RUNTIME_URL required');
+const runtime = new Pool({ connectionString: runtimeUrl });
+const relayUrl = process.env['TEST_RELAY_URL'];
+if (!relayUrl) throw new Error('TEST_RELAY_URL required');
+const relayPool = new Pool({ connectionString: relayUrl });
+const store = new PostgresStore(runtime);
+const readRoles = (id: UserId) =>
+  runWithUser(id, () => store.withTransaction((tx) => tx.getRoles(id)));
 const app = createApp({
   store,
+  quota: sharedQuota(runtime),
   config: loadConfig({ AUTH_MODE: 'dev' } as NodeJS.ProcessEnv),
 });
 
@@ -112,6 +124,129 @@ const recordGate = async (
 };
 
 try {
+  await assert.rejects(assertRuntimeRole(pool), /Unsafe database/);
+  await assertRuntimeRole(runtime);
+  for (const [privilege, target] of [
+    ['SELECT (email) ON user_identities', 'core_api'],
+    ['TRUNCATE ON audit_log', 'app_runtime'],
+    ['UPDATE ON SEQUENCE audit_log_id_seq', 'app_runtime'],
+  ]) {
+    await pool.query(`GRANT ${privilege} TO ${target}`);
+    try {
+      await assert.rejects(assertRuntimeRole(runtime), /Unsafe database/);
+    } finally {
+      await pool.query(`REVOKE ${privilege} FROM ${target}`);
+    }
+  }
+  pass('startup rejects identity column reads and destructive grants');
+  await assert.rejects(
+    store.withTransaction(async () => assert.fail()),
+    /Missing transaction actor/,
+  );
+  await assert.rejects(store.relay(1), { code: '42501' });
+  pass('runtime rejects owner, missing actor and outbox relay');
+  const peer = new Pool({ connectionString: runtimeUrl, max: 1 });
+  try {
+    const held = await peer.connect();
+    const waiting = createApp({
+      store,
+      quota: sharedQuota(peer),
+      config: loadConfig({ REQUEST_TIMEOUT_MS: '20' }),
+    });
+    try {
+      assert.equal((await waiting.request('/v1/enrollments')).status, 504);
+    } finally {
+      held.release();
+    }
+    await peer.query('SELECT 1');
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT 1 FROM api_rate_windows WHERE bucket='preauth'",
+        )
+      ).rowCount,
+      0,
+    );
+    pass('expired pool wait does not spend quota');
+    const locker = await pool.connect();
+    try {
+      await locker.query('BEGIN');
+      await locker.query(
+        'LOCK TABLE api_rate_windows IN ACCESS EXCLUSIVE MODE',
+      );
+      assert.equal((await waiting.request('/v1/enrollments')).status, 504);
+    } finally {
+      await locker.query('ROLLBACK');
+      locker.release();
+    }
+    await peer.query('SELECT 1');
+    assert.equal(
+      (
+        await pool.query(
+          "SELECT 1 FROM api_rate_windows WHERE bucket='preauth'",
+        )
+      ).rowCount,
+      0,
+    );
+    pass('expired in-flight quota update rolls back');
+    const localQuota = sharedQuota(runtime);
+    const peerQuota = sharedQuota(peer);
+    const results = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        (i % 2 ? localQuota : peerQuota)('race', 3, 60000),
+      ),
+    );
+    assert.equal(results.filter((v) => v === 0).length, 3);
+    assert.equal(await sharedQuota(peer)('independent', 3, 60000), 0);
+    pass('atomic quota across two pools and isolated buckets');
+  } finally {
+    await peer.end();
+  }
+  await grantRole(pool, {
+    userId: third,
+    role: 'instructor',
+    grantedBy: student,
+  });
+  const delayedCohort = await createCohort(3);
+  const delayedKey = newId('idem');
+  let reachedWrite = false;
+  let settled: Promise<unknown> | undefined;
+  const slowApi = createApp({
+    config: loadConfig({ AUTH_MODE: 'dev', REQUEST_TIMEOUT_MS: '200' }),
+    store: {
+      withTransaction(fn) {
+        const work = store.withTransaction(async (tx) => {
+          const result = await fn(tx);
+          reachedWrite = true;
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          await assert.rejects(tx.getRoles(student), {
+            code: 'REQUEST_TIMEOUT',
+          });
+          return result;
+        });
+        settled = work;
+        return work;
+      },
+    },
+  });
+  const late = await slowApi.request('/v1/enrollments', {
+    method: 'POST',
+    headers: { ...auth(student), 'idempotency-key': delayedKey },
+    body: JSON.stringify({ cohortId: delayedCohort }),
+  });
+  assert.equal(late.status, 504);
+  assert.ok(reachedWrite && settled);
+  await assert.rejects(settled, { code: 'REQUEST_TIMEOUT' });
+  assert.equal(
+    (
+      await pool.query('SELECT 1 FROM enrollments WHERE cohort_id = $1', [
+        delayedCohort,
+      ])
+    ).rowCount,
+    0,
+  );
+  assert.equal((await post(delayedCohort, delayedKey)).status, 201);
+  pass('expired write rolls back before COMMIT and original key can retry');
   // ---------------------------------------------------------------- enrollment
   const cohortId = await createCohort(2);
   const key = newId('idem');
@@ -270,19 +405,18 @@ try {
   pass('413 oversized body');
 
   // ---------------------------------------------------------------- provisioning
-  const firstIdentity = await store.withTransaction((tx) =>
-    tx.findOrProvisionUser({
-      provider: 'clerk',
-      subject: 'email_a',
-      email: 'dup@example.com',
-    }),
+  const identities = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      store.provisionClerk('email_a', 'dup@example.com'),
+    ),
   );
-  const secondIdentity = await store.withTransaction((tx) =>
-    tx.findOrProvisionUser({
-      provider: 'clerk',
-      subject: 'email_b',
-      email: 'dup@example.com',
-    }),
+  assert.equal(new Set(identities.map((v) => v.userId)).size, 1);
+  assert.equal(identities.filter((v) => v.created).length, 1);
+  const firstIdentity = identities.find((v) => v.created);
+  assert.ok(firstIdentity);
+  const secondIdentity = await store.provisionClerk(
+    'email_b',
+    'dup@example.com',
   );
   assert.equal(firstIdentity.created, true);
   assert.equal(secondIdentity.created, true);
@@ -295,41 +429,24 @@ try {
   pass('duplicate email does not 500 and does not link accounts');
 
   // ---------------------------------------------------------------- roles
-  const rolesUser = (
-    await store.withTransaction((tx) =>
-      tx.findOrProvisionUser({
-        provider: 'clerk',
-        subject: 'roles_user',
-        email: null,
-      }),
-    )
-  ).userId;
+  const rolesUser = (await store.provisionClerk('roles_user', null)).userId;
   await grantRole(pool, {
     userId: rolesUser,
     role: 'instructor',
     grantedBy: student,
   });
-  assert.deepEqual(
-    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
-    ['instructor'],
-  );
+  assert.deepEqual(await readRoles(rolesUser), ['instructor']);
   await grantRole(pool, {
     userId: rolesUser,
     role: 'admin',
     grantedBy: student,
   });
-  assert.deepEqual(
-    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
-    ['admin'],
-  );
+  assert.deepEqual(await readRoles(rolesUser), ['admin']);
   await pool.query(
     'UPDATE user_roles SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
     [rolesUser],
   );
-  assert.deepEqual(
-    await store.withTransaction((tx) => tx.getRoles(rolesUser)),
-    [],
-  );
+  assert.deepEqual(await readRoles(rolesUser), []);
   pass('role grant replaces the previous one and revocation takes effect');
 
   // ---------------------------------------------------------------- A6 mutations
@@ -412,9 +529,7 @@ try {
     data: row.payload,
   };
   assert.equal(DomainEvent.safeParse(envelope).success, true);
-  const published = await store.withTransaction((tx) =>
-    tx.publishPendingEvents(1000),
-  );
+  const published = await new PostgresStore(relayPool).relay(1000);
   assert.ok(published.includes(row.event_id));
   const publishedRow = await pool.query<{ published_at: Date | null }>(
     'SELECT published_at FROM outbox WHERE event_id = $1',
@@ -433,5 +548,7 @@ try {
 
   console.log('ALL API INTEGRATION CHECKS PASSED');
 } finally {
+  await runtime.end();
+  await relayPool.end();
   await pool.end();
 }

@@ -7,6 +7,7 @@ import { highestRole, type Role } from '../contracts/roles';
 import type { Config } from './config';
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
+import { runWithUser } from './request-context';
 
 export type { Role };
 
@@ -152,16 +153,16 @@ export function clerkUserMiddleware(store: EnrollmentStore) {
     const email =
       typeof claims?.['email'] === 'string' ? claims['email'] : null;
 
-    const user = await store.withTransaction(async (tx) => {
-      const provisioned = await tx.findOrProvisionUser({
-        provider: 'clerk',
-        subject: auth.userId as string,
-        email,
-      });
-      const roles = await tx.getRoles(provisioned.userId);
-      const scopes = clerkScopes(claims);
-      return { userId: provisioned.userId, role: highestRole(roles), scopes };
-    });
+    if (!store.provisionClerk) throw new Error('Identity store required');
+    const { userId } = await store.provisionClerk(auth.userId, email);
+    const roles = await runWithUser(userId, () =>
+      store.withTransaction((tx) => tx.getRoles(userId)),
+    );
+    const user = {
+      userId,
+      role: highestRole(roles),
+      scopes: clerkScopes(claims),
+    };
 
     c.set('user', user);
     await next();

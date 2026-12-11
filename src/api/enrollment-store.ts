@@ -188,5 +188,9 @@ export interface EnrollmentTx {
 }
 
 export interface EnrollmentStore {
+  provisionClerk?(
+    subject: string,
+    email: string | null,
+  ): Promise<ProvisionedUser>;
   withTransaction<T>(fn: (tx: EnrollmentTx) => Promise<T>): Promise<T>;
 }

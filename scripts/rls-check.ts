@@ -141,6 +141,21 @@ try {
   });
   assert.equal(assignedSeesA, 1);
   pass('assigned instructor sees A');
+  await pool.query(
+    "UPDATE user_roles SET revoked_at = now() WHERE user_id = $1 AND role = 'instructor' AND revoked_at IS NULL",
+    [INSTRUCTOR_ASSIGNED],
+  );
+  const revoked = await asUser(
+    INSTRUCTOR_ASSIGNED,
+    async (client) =>
+      (
+        await client.query('SELECT 1 FROM enrollments WHERE student_id = $1', [
+          A,
+        ])
+      ).rowCount,
+  );
+  assert.equal(revoked, 0);
+  pass('assignment alone does not survive instructor role revocation');
 
   const unassignedSeesA = await asUser(
     INSTRUCTOR_UNASSIGNED,

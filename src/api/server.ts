@@ -3,6 +3,8 @@ import { Pool } from 'pg';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { PostgresStore } from './postgres-store';
+import { sharedQuota } from './rate-limit';
+import { assertRuntimeRole } from './runtime-role';
 
 const config = loadConfig();
 if (!config.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -11,6 +13,7 @@ const pool = new Pool({
   connectionString: config.DATABASE_URL,
   application_name: 'core-api',
   connectionTimeoutMillis: 5000,
+  statement_timeout: config.REQUEST_TIMEOUT_MS,
 });
 
 // A terminated backend emits 'error' on an idle client; without this listener
@@ -23,7 +26,19 @@ pool.on('error', (error) => {
     }),
   );
 });
-const app = createApp({ store: new PostgresStore(pool), config });
+if (config.NODE_ENV === 'production') {
+  try {
+    await assertRuntimeRole(pool);
+  } catch {
+    await pool.end();
+    throw new Error('Database runtime preflight failed');
+  }
+}
+const app = createApp({
+  store: new PostgresStore(pool),
+  config,
+  quota: sharedQuota(pool),
+});
 
 const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   console.log(`API listening on :${info.port}`);
