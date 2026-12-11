@@ -74,6 +74,9 @@ paths:
     get:
       tags: [Enrollments]
       operationId: getEnrollmentProgress
+      security:
+        - bearerAuth: []
+        - oauth2: [enrollment:read]
       summary: Read the derived progress of an enrollment
       description: |
         Returns progress derived from approved mandatory gates. Progress is
@@ -102,6 +105,16 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://auth.example/authorize
+          tokenUrl: https://auth.example/token
+          scopes:
+            'course:read': Read published course content
+            'enrollment:read': Read the user's own enrollment progress
+            'evidence:draft': Create an evidence draft
 
   parameters:
     IdempotencyKey:

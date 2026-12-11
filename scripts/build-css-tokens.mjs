@@ -38,6 +38,8 @@ for (const [name, value] of Object.entries(tokens.zIndex))
   lines.push(`  --z-${name}: ${value};`);
 for (const [name, value] of Object.entries(tokens.opacity))
   lines.push(`  --opacity-${name}: ${value};`);
+for (const [name, value] of Object.entries(tokens.size))
+  lines.push(`  --size-${kebab(name)}: ${value};`);
 lines.push(`  --focus-width: ${tokens.focus.width};`);
 lines.push(`  --focus-offset: ${tokens.focus.offset};`);
 for (const [name, value] of Object.entries(tokens.elevation))

@@ -92,10 +92,16 @@ describe('enrollment prototype', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Enroll' }));
 
     expect(trigger.textContent).toMatch(/leave cohort/i);
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement?.id).toBe('toast-undo');
     expect(document.getElementById('toast')?.hidden).toBe(false);
 
     await user.click(trigger);
+    expect(
+      within(dialog).getByRole('heading', { name: /leave the cohort/i }),
+    ).toBeTruthy();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Leave cohort' }),
+    );
     expect(trigger.textContent).toMatch(/enroll in this cohort/i);
     expect(document.getElementById('toast')?.hidden).toBe(true);
   });

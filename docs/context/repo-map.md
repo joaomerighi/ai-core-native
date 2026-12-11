@@ -37,8 +37,10 @@ formacao-ai-native/
 │   │   ├── 02.2-contracts-and-schemas.md
 │   │   └── openapi.yaml
 │   ├── architecture/   # 03.1 .. 03.5
+│   ├── a2a/             # agent card, llms.txt, OAuth scopes
 │   ├── adr/            # 0001 .. 0009
 │   ├── audit/          # consolidated audits
+│   ├── a2a/             # agent card, llms.txt, OAuth scopes
 │   ├── quality/        # quality system and exit checklist
 │   ├── context/        # repo map, canonical examples, 02.4
 │   ├── design/         # design system, tokens guide and assets
@@ -46,6 +48,7 @@ formacao-ai-native/
 ├── src/
 │   ├── contracts/{enrollment,events}.ts
 │   ├── contracts/generated/api.d.ts   # generated from OpenAPI
+│   ├── a2a/agent-card.ts
 │   ├── design/{tokens.json,tokens.ts,tokens.css,contrast.ts}
 │   ├── domain/progress.ts
 │   ├── mcp/tools.ts
@@ -61,7 +64,8 @@ formacao-ai-native/
     ├── mcp-tools.test.ts
     ├── contracts.test.ts
     ├── design-tokens.test.ts
-    └── prototype.test.ts
+    ├── prototype.test.ts
+    └── agent-card.test.ts
 ```
 
 ## Planned Structure (modular monolith)

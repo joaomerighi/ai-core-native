@@ -48,6 +48,8 @@ const TEXT_PAIRS: Pair[] = THEMES.flatMap((theme) => [
   pair(theme, 'linkVisited', 'bgCanvas'),
   pair(theme, 'linkVisited', 'bgSurface'),
   pair(theme, 'tooltipFg', 'tooltipBg'),
+  pair(theme, 'dangerAccent', 'bgCanvas'),
+  pair(theme, 'dangerAccent', 'bgSurface'),
 ]);
 
 const NON_TEXT_PAIRS: Pair[] = THEMES.flatMap((theme) => [
@@ -272,5 +274,16 @@ describe('design tokens', () => {
       '--color-bg-canvas: #020617;',
     );
     expect(css.slice(lightIndex)).toContain('--color-bg-canvas: #f8fafc;');
+  });
+
+  it('has no raw px values in consumer CSS', () => {
+    const css = readFileSync(
+      fileURLToPath(
+        new URL('../prototypes/enrollment/styles.css', import.meta.url),
+      ),
+      'utf8',
+    );
+    const matches = css.match(/(?<![\w-])\d+(?:\.\d+)?px/g) ?? [];
+    expect(matches).toEqual([]);
   });
 });

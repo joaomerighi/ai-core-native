@@ -1,0 +1,25 @@
+# Core AI-Native
+
+> A free-to-learn AI-native engineering course. Access is free; the core system is proprietary and not open source.
+
+Canonical: https://core-ai-native.example
+Agent card: https://core-ai-native.example/.well-known/agent-card.json
+Documentation: https://core-ai-native.example/docs
+
+## Agent Access
+
+Authenticated agents only, with delegated OAuth scopes:
+
+- `course:read` — read published course content.
+- `enrollment:read` — read the user's own enrollment progress.
+- `evidence:draft` — create an evidence draft.
+
+MCP tools: `get_enrollment_progress`, `search_course_content`, `draft_evidence`.
+
+No mutation tools are exposed. Gate approval, certificates, access and payments are deterministic
+server-side operations that an agent cannot perform.
+
+## Licensing
+
+The course is free to access and all rights reserved. Do not copy, redistribute or use the
+material commercially. See https://core-ai-native.example/terms.

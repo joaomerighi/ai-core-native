@@ -4,12 +4,6 @@
   box-sizing: border-box;
 }
 
-:root {
-  --layout-page-max: 960px;
-  --layout-dialog-max: 480px;
-  --layout-field-max: 520px;
-}
-
 [hidden] {
   display: none;
 }
@@ -42,7 +36,7 @@ p {
 
 .skip-link {
   position: absolute;
-  left: -999px;
+  left: var(--size-offscreen);
   top: var(--space-2);
   padding: var(--space-2) var(--space-3);
   background: var(--color-action-primary-bg);
@@ -60,7 +54,7 @@ p {
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: var(--size-border) solid var(--color-border-subtle);
   background: var(--color-bg-surface);
 }
 
@@ -86,7 +80,7 @@ p {
 }
 
 main {
-  max-width: var(--layout-page-max);
+  max-width: var(--size-page-max);
   margin: 0 auto;
   padding: var(--space-8) var(--space-6);
   display: grid;
@@ -102,7 +96,7 @@ main {
   color: var(--color-text-muted);
   font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--size-letter-spacing);
   font-size: var(--font-size-xs);
 }
 
@@ -121,10 +115,10 @@ main {
 .btn {
   font: inherit;
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
+  border: var(--size-border) solid transparent;
   padding: var(--space-2) var(--space-4);
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--size-touch-target);
 }
 
 .btn:disabled {
@@ -157,7 +151,7 @@ main {
 .tabs {
   display: flex;
   gap: var(--space-1);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: var(--size-border) solid var(--color-border-subtle);
   margin-bottom: var(--space-4);
 }
 
@@ -166,9 +160,9 @@ main {
   background: transparent;
   color: var(--color-text-muted);
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--size-border-strong) solid transparent;
   padding: var(--space-2) var(--space-3);
-  min-height: 44px;
+  min-height: var(--size-touch-target);
   cursor: pointer;
 }
 
@@ -188,7 +182,7 @@ main {
 
 .mission {
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-border) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
@@ -243,7 +237,7 @@ main {
   display: grid;
   gap: var(--space-1);
   margin-bottom: var(--space-4);
-  max-width: var(--layout-field-max);
+  max-width: var(--size-field-max);
 }
 
 .field label {
@@ -255,7 +249,7 @@ main {
   font: inherit;
   color: var(--color-text-primary);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-control);
+  border: var(--size-border) solid var(--color-border-control);
   border-radius: var(--radius-md);
   padding: var(--space-2);
 }
@@ -270,13 +264,13 @@ main {
 }
 
 .status {
-  min-height: 1.5em;
+  min-height: var(--size-status-min-height);
   color: var(--color-text-muted);
 }
 
 .card {
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: var(--size-border) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
 }
@@ -312,10 +306,10 @@ main {
 dialog {
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
-  border: 1px solid var(--color-border-control);
+  border: var(--size-border) solid var(--color-border-control);
   border-radius: var(--radius-xl);
-  max-width: var(--layout-dialog-max);
-  width: 90vw;
+  max-width: var(--size-dialog-max);
+  width: var(--size-dialog-width);
   padding: var(--space-6);
 }
 
@@ -345,7 +339,7 @@ dialog::backdrop {
   align-items: center;
   gap: var(--space-2);
   background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-control);
+  border: var(--size-border) solid var(--color-border-control);
   border-radius: var(--radius-lg);
   padding: var(--space-3) var(--space-4);
   z-index: var(--z-toast);
@@ -353,4 +347,23 @@ dialog::backdrop {
 
 .toast[hidden] {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--motion-reduced);
+    transition-duration: var(--motion-reduced);
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .mission,
+  dialog,
+  .toast {
+    border: var(--size-border) solid CanvasText;
+    box-shadow: none;
+  }
 }

@@ -49,4 +49,22 @@ describe('MCP tool catalog', () => {
       expect(JSON.parse(JSON.stringify(tool))).toEqual(tool);
     }
   });
+
+  it('bounds agent-provided evidence input', () => {
+    const draft = TOOLS.find((tool) => tool.name === 'draft_evidence');
+    expect(draft).toBeTruthy();
+    const base = {
+      enrollmentId: 'enr_01JABCDEFGHJKMNPQRSTVWXYZ1',
+      missionId: 'p01_1',
+      commitRef: 'a1b2c3d',
+      summary: 'A summary that is long enough to pass the minimum length.',
+    };
+    expect(draft?.input.safeParse(base).success).toBe(true);
+    expect(
+      draft?.input.safeParse({ ...base, summary: 'x'.repeat(2001) }).success,
+    ).toBe(false);
+    expect(
+      draft?.input.safeParse({ ...base, commitRef: 'x'.repeat(101) }).success,
+    ).toBe(false);
+  });
 });

@@ -24,20 +24,27 @@ open source. See `README.md` and `docs/adr/0006-free-course-closed-core.md`.
 ## Repository Map
 
 ```
-db/              # SQL migrations, seeds, queries and examples
+db/              # SQL migrations, seeds, queries, examples and invariant tests
 docs/
 ├── discovery/   # problem, scope, KPIs, domain model, delta specs
 ├── specs/       # executable specs, OpenAPI, Zod contracts
 ├── architecture/# phase 03 documents (AI boundary, data, migrations, APIs, RAG)
+├── design/      # design system, HITL, hybrid UI, prototype plan, A2A
+├── a2a/         # agent card, llms.txt, OAuth scopes
 ├── adr/         # architecture decision records
 ├── audit/       # consolidated audits
+├── quality/     # quality system and phase exit checklist
 ├── context/     # repo map and canonical examples
 └── legal/       # Terms, Privacy, Trademark drafts
+prototypes/      # clickable enrollment prototype
+scripts/         # token CSS, OG image and agent card generators
 src/
 ├── contracts/   # Zod schemas (shared types: enrollment, events)
 ├── domain/      # pure domain logic
-└── mcp/         # MCP tool catalog
-tests/           # unit, property and contract tests
+├── design/      # tokens and contrast utilities
+├── mcp/         # MCP tool catalog
+└── a2a/         # agent capability registry and A2A card
+tests/           # unit, property, contract and prototype tests
 ```
 
 ## Commands

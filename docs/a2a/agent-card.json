@@ -1,0 +1,84 @@
+{
+  "name": "Core AI-Native",
+  "description": "A free-to-learn AI-native engineering course with evidence-gated missions and an advisory AI mentor.",
+  "version": "0.1.0",
+  "supportedInterfaces": [
+    {
+      "url": "https://core-ai-native.example/a2a",
+      "protocolBinding": "HTTP+JSON",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "read_progress",
+      "name": "Read enrollment progress",
+      "description": "Returns the derived progress of an enrollment the caller can see.",
+      "tags": [
+        "progress",
+        "enrollment"
+      ]
+    },
+    {
+      "id": "search_content",
+      "name": "Search course content",
+      "description": "Searches the published content of a course version and returns cited snippets.",
+      "tags": [
+        "search",
+        "content"
+      ]
+    },
+    {
+      "id": "draft_evidence",
+      "name": "Draft evidence",
+      "description": "Creates an evidence draft for a mission. It never submits or approves a gate.",
+      "tags": [
+        "evidence",
+        "draft"
+      ]
+    }
+  ],
+  "securitySchemes": {
+    "oauth2": {
+      "type": "oauth2",
+      "flows": {
+        "authorizationCode": {
+          "authorizationUrl": "https://auth.example/authorize",
+          "tokenUrl": "https://auth.example/token",
+          "scopes": {
+            "course:read": "Read published course content",
+            "enrollment:read": "Read the user's own enrollment progress",
+            "evidence:draft": "Create an evidence draft"
+          }
+        }
+      }
+    }
+  },
+  "securityRequirements": [
+    {
+      "oauth2": [
+        "course:read"
+      ]
+    },
+    {
+      "oauth2": [
+        "enrollment:read"
+      ]
+    },
+    {
+      "oauth2": [
+        "evidence:draft"
+      ]
+    }
+  ]
+}

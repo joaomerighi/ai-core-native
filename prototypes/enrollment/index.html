@@ -243,6 +243,8 @@
         const toast = $('toast');
         const renewEnroll = $('renew-enroll');
         let enrolled = false;
+        let dialogMode = 'enroll';
+        let closeFocus = 'trigger';
 
         const formatExpiry = (expiresAt) =>
           new Date(expiresAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
@@ -256,11 +258,20 @@
 
         enrollBtn.addEventListener('click', () => {
           if (enrolled) {
-            enrolled = false;
-            enrollBtn.textContent = 'Enroll in this cohort';
-            toast.hidden = true;
-            logTrail('Human', 'Left the cohort');
-            return;
+            dialogMode = 'leave';
+            $('enroll-title').textContent = 'Leave the cohort?';
+            $('enroll-desc').textContent = 'This revokes your access to the course content.';
+            $('enroll-impact').innerHTML =
+              '<li><strong>Access:</strong> revoked immediately.</li><li><strong>Reversible:</strong> you can re-enroll while the cohort is open.</li>';
+            confirmEnroll.textContent = 'Leave cohort';
+          } else {
+            dialogMode = 'enroll';
+            $('enroll-title').textContent = 'Enroll in AI-Native Builder';
+            $('enroll-desc').textContent =
+              'Cohort 01 starts on 2027-01-11. Review what will happen:';
+            $('enroll-impact').innerHTML =
+              '<li><strong>Access:</strong> 12 months of course content.</li><li><strong>Cost:</strong> free.</li><li><strong>Reversible:</strong> you can leave the cohort at any time.</li>';
+            confirmEnroll.textContent = 'Enroll';
           }
           enrollStatus.textContent = '';
           renewEnroll.hidden = true;
@@ -280,7 +291,11 @@
           }
         });
 
-        enrollDialog.addEventListener('close', () => enrollBtn.focus());
+        enrollDialog.addEventListener('close', () => {
+          const target = closeFocus === 'undo' ? $('toast-undo') : enrollBtn;
+          closeFocus = 'trigger';
+          target.focus();
+        });
 
         confirmEnroll.addEventListener('click', () => {
           const expiresAt = Number(enrollDialog.dataset.expiresAt);
@@ -289,11 +304,20 @@
             renewEnroll.hidden = false;
             return;
           }
+          if (dialogMode === 'leave') {
+            enrolled = false;
+            enrollBtn.textContent = 'Enroll in this cohort';
+            toast.hidden = true;
+            enrollDialog.close();
+            logTrail('Human', 'Left the cohort');
+            return;
+          }
           enrolled = true;
           enrollBtn.textContent = 'Leave cohort';
-          enrollDialog.close();
           toast.hidden = false;
-          $('toast-text').textContent = 'Enrolled. You can leave the cohort at any time.';
+          $('toast-text').textContent = 'Enrolled. Use Undo or Leave cohort to reverse.';
+          closeFocus = 'undo';
+          enrollDialog.close();
           logTrail('Human', 'Enrolled in cohort 01');
         });
 

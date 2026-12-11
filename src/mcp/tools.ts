@@ -118,9 +118,9 @@ export const TOOLS: readonly ToolDefinition[] = [
     input: z
       .object({
         enrollmentId: EnrollmentId,
-        missionId: z.string().min(1),
-        commitRef: z.string().min(4),
-        summary: z.string().min(25),
+        missionId: z.string().min(1).max(100),
+        commitRef: z.string().min(4).max(100),
+        summary: z.string().min(25).max(2000),
       })
       .strict(),
     output: z

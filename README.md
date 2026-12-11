@@ -40,17 +40,22 @@ The private material is never committed to a public repository.
 ## Repository Map
 
 ```
-db/              # SQL migrations, seeds and query examples
+db/              # SQL migrations, seeds, queries and invariant tests
 docs/
 ├── discovery/   # problem, scope, KPIs and domain model
 ├── specs/       # executable specs, OpenAPI contract and Zod schemas
 ├── architecture/# AI boundary, data model, migrations, APIs, RAG
+├── design/      # design system, HITL, hybrid UI, prototype plan, A2A
+├── a2a/         # agent card, llms.txt, OAuth scopes
 ├── adr/         # architecture decision records
 ├── audit/       # consolidated audits
+├── quality/     # quality system and phase exit checklist
 ├── context/     # agent context pack
 └── legal/       # Terms, Privacy Policy, Trademark (drafts)
-src/             # contracts, pure domain logic and MCP tool catalog
-tests/           # unit, property and contract tests
+prototypes/      # clickable enrollment prototype
+scripts/         # token CSS, OG image and agent card generators
+src/             # contracts, domain, design tokens, MCP and A2A catalog
+tests/           # unit, property, contract and prototype tests
 ```
 
 Key documents:
