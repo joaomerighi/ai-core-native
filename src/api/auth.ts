@@ -1,7 +1,9 @@
+import { getAuth } from '@clerk/hono';
 import { createMiddleware } from 'hono/factory';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { UserId } from '../contracts/enrollment';
 import type { Config } from './config';
+import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 
 export type Role = 'student' | 'instructor' | 'admin';
@@ -71,5 +73,38 @@ export function authMiddleware(config: Config) {
     } catch {
       throw new ApiError('UNAUTHENTICATED', 'Invalid or expired token.');
     }
+  });
+}
+
+/**
+ * Maps a verified Clerk session to an internal user.
+ * JIT-provisions on first login; roles stay `student` until a role source exists.
+ */
+export function clerkUserMiddleware(store: EnrollmentStore) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const auth = getAuth(c);
+    if (!auth.userId) {
+      throw new ApiError(
+        'UNAUTHENTICATED',
+        'A valid Clerk session is required.',
+      );
+    }
+
+    const claims = auth.sessionClaims as unknown as
+      | Record<string, unknown>
+      | undefined;
+    const email =
+      typeof claims?.['email'] === 'string' ? claims['email'] : null;
+
+    const user = await store.withTransaction((tx) =>
+      tx.findOrProvisionUser({
+        provider: 'clerk',
+        subject: auth.userId as string,
+        email,
+      }),
+    );
+
+    c.set('user', { userId: user.userId, role: 'student' });
+    await next();
   });
 }

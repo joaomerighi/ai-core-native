@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 const ConfigSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
-  AUTH_MODE: z.enum(['dev', 'jwks']).default('dev'),
+  AUTH_MODE: z.enum(['dev', 'jwks', 'clerk']).default('dev'),
   JWKS_URL: z.string().url().optional(),
+  CLERK_SECRET_KEY: z.string().min(1).optional(),
   JWT_ISSUER: z.string().min(1).optional(),
   JWT_AUDIENCE: z.string().min(1).optional(),
   DATABASE_URL: z.string().url().optional(),
@@ -15,6 +16,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const config = ConfigSchema.parse(env);
   if (config.AUTH_MODE === 'jwks' && !config.JWKS_URL) {
     throw new Error('JWKS_URL is required when AUTH_MODE=jwks');
+  }
+  if (config.AUTH_MODE === 'clerk' && !config.CLERK_SECRET_KEY) {
+    throw new Error('CLERK_SECRET_KEY is required when AUTH_MODE=clerk');
   }
   return config;
 }

@@ -8,6 +8,7 @@ import type {
   MissionProgressRecord,
   ProgressSnapshot,
 } from './enrollment-store';
+import { newId } from './ids';
 
 interface EnrollmentRow {
   id: string;
@@ -107,6 +108,33 @@ export class PostgresStore implements EnrollmentStore {
           [studentId, courseId],
         );
         return (result.rowCount ?? 0) > 0;
+      },
+
+      findOrProvisionUser: async ({ provider, subject, email }) => {
+        // Serialize first-login provisioning for the same external identity.
+        await client.query(
+          'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+          [provider, subject],
+        );
+
+        const existing = await client.query<{ user_id: string }>(
+          'SELECT user_id FROM user_identities WHERE provider = $1 AND subject = $2',
+          [provider, subject],
+        );
+        const found = existing.rows[0];
+        if (found) return { userId: found.user_id as UserId, created: false };
+
+        const userId = newId('usr') as UserId;
+        await client.query('INSERT INTO users (id, email) VALUES ($1, $2)', [
+          userId,
+          email,
+        ]);
+        await client.query('INSERT INTO students (id) VALUES ($1)', [userId]);
+        await client.query(
+          'INSERT INTO user_identities (provider, subject, user_id, email) VALUES ($1, $2, $3, $4)',
+          [provider, subject, userId, email],
+        );
+        return { userId, created: true };
       },
 
       lockCohort: async (cohortId) => {

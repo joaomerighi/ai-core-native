@@ -6,6 +6,7 @@ import type {
   EnrollmentTx,
   ProgressSnapshot,
 } from './enrollment-store';
+import { newId } from './ids';
 
 interface IdempotencyRecord {
   requestHash: string;
@@ -35,6 +36,7 @@ export class InMemoryStore implements EnrollmentStore {
   enrollments = new Map<string, EnrollmentRecord>();
   idempotency = new Map<string, IdempotencyRecord>();
   progress = new Map<string, ProgressSnapshot>();
+  identities = new Map<string, UserId>();
 
   private key(key: string, studentId: UserId): string {
     return `${key}:${studentId}`;
@@ -47,6 +49,7 @@ export class InMemoryStore implements EnrollmentStore {
       enrollments: this.enrollments,
       idempotency: this.idempotency,
       progress: this.progress,
+      identities: this.identities,
     });
     try {
       return await fn(this.tx());
@@ -56,6 +59,7 @@ export class InMemoryStore implements EnrollmentStore {
       this.enrollments = snapshot.enrollments;
       this.idempotency = snapshot.idempotency;
       this.progress = snapshot.progress;
+      this.identities = snapshot.identities;
       throw error;
     }
   }
@@ -126,6 +130,15 @@ export class InMemoryStore implements EnrollmentStore {
 
       readProgress: async (enrollmentId) =>
         structuredClone(this.progress.get(enrollmentId) ?? EMPTY_PROGRESS),
+
+      findOrProvisionUser: async ({ provider, subject }) => {
+        const id = `${provider}:${subject}`;
+        const existing = this.identities.get(id);
+        if (existing) return { userId: existing, created: false };
+        const userId = newId('usr') as UserId;
+        this.identities.set(id, userId);
+        return { userId, created: true };
+      },
     };
   }
 }

@@ -1,6 +1,6 @@
 # ADR-0002: Authentication Transport
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0010 for the provider choice; the token model below still applies
 - **Date:** 2026-12-10
 - **Deciders:** João
 - **Related:** `02.1-executable-spec.md` (§14 Resolved Decisions)

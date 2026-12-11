@@ -45,6 +45,11 @@ export type IdempotencyClaim =
   | { kind: 'in_progress' }
   | { kind: 'reused' };
 
+export interface ProvisionedUser {
+  userId: UserId;
+  created: boolean;
+}
+
 export interface EnrollmentTx {
   claimIdempotency(
     key: string,
@@ -76,6 +81,11 @@ export interface EnrollmentTx {
     studentId: UserId | null,
   ): Promise<EnrollmentRecord | null>;
   readProgress(enrollmentId: string): Promise<ProgressSnapshot>;
+  findOrProvisionUser(input: {
+    provider: string;
+    subject: string;
+    email: string | null;
+  }): Promise<ProvisionedUser>;
 }
 
 export interface EnrollmentStore {

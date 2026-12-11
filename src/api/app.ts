@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { clerkMiddleware } from '@clerk/hono';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -7,7 +8,7 @@ import {
   EnrollmentId,
   type ErrorResponse,
 } from '../contracts/enrollment';
-import { type AppEnv, authMiddleware } from './auth';
+import { type AppEnv, authMiddleware, clerkUserMiddleware } from './auth';
 import type { Config } from './config';
 import { createEnrollment, readProgress } from './enrollment-service';
 import type { EnrollmentStore } from './enrollment-store';
@@ -34,7 +35,14 @@ export function createApp({ store, config }: AppDependencies) {
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
 
-  app.use('/v1/*', authMiddleware(config));
+  if (config.AUTH_MODE === 'clerk') {
+    if (!config.CLERK_SECRET_KEY)
+      throw new Error('CLERK_SECRET_KEY is required');
+    app.use('/v1/*', clerkMiddleware({ secretKey: config.CLERK_SECRET_KEY }));
+    app.use('/v1/*', clerkUserMiddleware(store));
+  } else {
+    app.use('/v1/*', authMiddleware(config));
+  }
 
   app.post('/v1/enrollments', async (c) => {
     const key = c.req.header('idempotency-key');
