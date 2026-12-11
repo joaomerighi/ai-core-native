@@ -87,12 +87,18 @@ describe('agent card', () => {
     expect(flowScopes.sort()).toEqual([...AGENT_SCOPES].sort());
   });
 
-  it('keeps the agent scopes in sync with OpenAPI', () => {
+  it('keeps the agent scopes inside OpenAPI and never advertises first-party scopes', () => {
     const oauthScopes = Object.keys(
       openapi.components.securitySchemes.oauth2.flows.authorizationCode
         .scopes ?? {},
     );
-    expect(oauthScopes.sort()).toEqual([...AGENT_SCOPES].sort());
+    for (const scope of AGENT_SCOPES) {
+      expect(oauthScopes, scope).toContain(scope);
+    }
+    for (const firstParty of ['enrollment:write', 'assessment:write']) {
+      expect(oauthScopes, firstParty).toContain(firstParty);
+      expect(AGENT_SCOPES as readonly string[]).not.toContain(firstParty);
+    }
   });
 
   it('has unique capability and skill ids in the same order', () => {

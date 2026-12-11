@@ -1,6 +1,7 @@
 import { getAuth } from '@clerk/hono';
 import { createMiddleware } from 'hono/factory';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { AGENT_SCOPES } from '../a2a/agent-card';
 import type { UserId } from '../contracts/enrollment';
 import { highestRole, type Role } from '../contracts/roles';
 import type { Config } from './config';
@@ -9,9 +10,17 @@ import { ApiError } from './errors';
 
 export type { Role };
 
+export const FIRST_PARTY_SCOPES = [
+  ...AGENT_SCOPES,
+  'enrollment:write',
+  'assessment:write',
+] as const;
+export type Scope = (typeof FIRST_PARTY_SCOPES)[number];
+
 export interface AuthUser {
   userId: UserId;
   role: Role;
+  scopes: Scope[];
 }
 
 export type AppEnv = {
@@ -23,7 +32,22 @@ export type AppEnv = {
 
 const USER_ID = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 const DEV_TOKEN =
-  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?$/;
+  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?(?::([a-z:,]+))?$/;
+
+/**
+ * Filters claim scopes to the registry.
+ * The fallback is explicit: first-party sessions may default to every scope,
+ * delegated tokens must fail closed.
+ */
+export const toScopes = (
+  values: string[],
+  fallback: readonly Scope[],
+): Scope[] => {
+  const filtered = values.filter((value): value is Scope =>
+    (FIRST_PARTY_SCOPES as readonly string[]).includes(value),
+  );
+  return filtered.length > 0 ? filtered : [...fallback];
+};
 
 /**
  * v1 auth. `dev` mode accepts `dev:<user id>[:role]` for local tests.
@@ -51,6 +75,7 @@ export function authMiddleware(config: Config) {
       c.set('user', {
         userId: match[1] as UserId,
         role: (match[2] as Role | undefined) ?? 'student',
+        scopes: toScopes(match[3]?.split(',') ?? [], FIRST_PARTY_SCOPES),
       });
       await next();
       return;
@@ -63,12 +88,23 @@ export function authMiddleware(config: Config) {
       );
 
     let sub: string | undefined;
+    let scopes: Scope[] = [];
     try {
       const { payload } = await jwtVerify(token, jwks, {
         ...(config.JWT_ISSUER ? { issuer: config.JWT_ISSUER } : {}),
         ...(config.JWT_AUDIENCE ? { audience: config.JWT_AUDIENCE } : {}),
       });
       sub = payload.sub;
+      const raw = payload['scope'] ?? payload['scp'];
+      // Delegated tokens fail closed when the scope claim is absent or unknown.
+      scopes = toScopes(
+        Array.isArray(raw)
+          ? raw.map(String)
+          : typeof raw === 'string'
+            ? raw.split(' ')
+            : [],
+        [],
+      );
     } catch {
       throw new ApiError('UNAUTHENTICATED', 'Invalid or expired token.');
     }
@@ -76,7 +112,7 @@ export function authMiddleware(config: Config) {
     // Never swallow downstream errors as 401.
     if (!sub || !USER_ID.test(sub))
       throw new ApiError('UNAUTHENTICATED', 'Invalid subject.');
-    c.set('user', { userId: sub as UserId, role: 'student' });
+    c.set('user', { userId: sub as UserId, role: 'student', scopes });
     await next();
   });
 }
@@ -108,7 +144,17 @@ export function clerkUserMiddleware(store: EnrollmentStore) {
         email,
       });
       const roles = await tx.getRoles(provisioned.userId);
-      return { userId: provisioned.userId, role: highestRole(roles) };
+      const raw = claims?.['scope'] ?? claims?.['scp'];
+      // A Clerk session without a scope claim is first-party.
+      const scopes = toScopes(
+        Array.isArray(raw)
+          ? raw.map(String)
+          : typeof raw === 'string'
+            ? raw.split(' ')
+            : [],
+        FIRST_PARTY_SCOPES,
+      );
+      return { userId: provisioned.userId, role: highestRole(roles), scopes };
     });
 
     c.set('user', user);

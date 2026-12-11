@@ -49,6 +49,14 @@ VALUES ('evd_10000000000000000000000001', 'enr_10000000000000000000000001',
         'cv_00000000000000000000000001', 'p01', 1, 'abc1234', 'docs/SPEC.md',
         'Invariant test evidence with enough characters.', 2, 'Approved', now(), 'automated');
 
+INSERT INTO assessments
+  (id, evidence_id, enrollment_id, content_version_id, mission_id,
+   verdict, assessor_type, assessor_id, rubric_version, rationale)
+VALUES ('asm_10000000000000000000000001', 'evd_10000000000000000000000001',
+        'enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
+        'Approved', 'automated', 'system:test', 'v1',
+        'Invariant test assessment with enough characters.');
+
 -- INV-1: one active enrollment per (student, cohort).
 SELECT assert_raises($$
   INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
@@ -75,29 +83,29 @@ $$, 'fk_enrollments_cohort_version');
 
 -- INV-3: a gate cannot cite evidence from another enrollment.
 SELECT assert_raises($$
-  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
+  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
   VALUES ('enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
-          'evd_00000000000000000000000001', 'Approved', 'automated')
+          'evd_00000000000000000000000001', 'asm_10000000000000000000000001', 'Approved', 'automated')
 $$, 'fk_gate_evidence_scope');
 
 -- AI-3: AI can never approve a gate.
 SELECT assert_raises($$
-  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
+  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
   VALUES ('enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
-          'evd_10000000000000000000000001', 'Approved', 'ai_advisory')
+          'evd_10000000000000000000000001', 'asm_10000000000000000000000001', 'Approved', 'ai_advisory')
 $$, 'gate_ai_never_approves');
 
 -- Human approval requires an actor.
 SELECT assert_raises($$
-  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
+  INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
   VALUES ('enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
-          'evd_10000000000000000000000001', 'Approved', 'human')
+          'evd_10000000000000000000000001', 'asm_10000000000000000000000001', 'Approved', 'human')
 $$, 'gate_human_requires_actor');
 
 -- A valid approval succeeds.
-INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
+INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
 VALUES ('enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
-        'evd_10000000000000000000000001', 'Approved', 'automated');
+        'evd_10000000000000000000000001', 'asm_10000000000000000000000001', 'Approved', 'automated');
 
 -- Approved gates are immutable.
 SELECT assert_raises($$
@@ -126,6 +134,32 @@ $$, 'idempotency_keys_pkey');
 SELECT assert_raises($$
   INSERT INTO students (id) VALUES ('usr_00000000000000000000000001')
 $$, 'students_pkey');
+
+-- An AI advisory assessment can never approve a gate (0014).
+INSERT INTO assessments
+  (id, evidence_id, enrollment_id, content_version_id, mission_id,
+   verdict, assessor_type, assessor_id, rubric_version, rationale)
+VALUES ('asm_10000000000000000000000002', 'evd_10000000000000000000000001',
+        'enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
+        'Approved', 'ai_advisory', 'ai:test', 'v1',
+        'AI advisory assessment with enough characters.');
+SELECT assert_raises($$
+  INSERT INTO gate_results
+    (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
+  VALUES ('enr_10000000000000000000000001', 'cv_00000000000000000000000001', 'p01',
+          'evd_10000000000000000000000001', 'asm_10000000000000000000000002', 'Approved', 'automated')
+$$, 'final approved assessment');
+
+-- Certificates are unique per enrollment and cannot be truncated (0015).
+INSERT INTO certificates (id, enrollment_id, content_version_id, issued_at, verification_hash)
+VALUES ('crt_10000000000000000000000001', 'enr_00000000000000000000000001',
+        'cv_00000000000000000000000001', now(), repeat('a', 64));
+SELECT assert_raises($$
+  INSERT INTO certificates (id, enrollment_id, content_version_id, issued_at, verification_hash)
+  VALUES ('crt_10000000000000000000000002', 'enr_00000000000000000000000001',
+          'cv_00000000000000000000000001', now(), repeat('b', 64))
+$$, 'certificates_enrollment_id_key');
+SELECT assert_raises($$TRUNCATE certificates$$, 'certificates is append-only');
 
 -- Capacity cannot be lowered below active enrollments (0010).
 INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)

@@ -40,6 +40,39 @@ export interface ProgressSnapshot {
   updatedAt: string;
 }
 
+export interface EvidenceRecord {
+  id: string;
+  enrollmentId: string;
+  missionId: string;
+  version: number;
+  submittedAt: string;
+}
+
+export interface AssessmentRecord {
+  id: string;
+  evidenceId: string;
+  enrollmentId: string;
+  missionId: string;
+  verdict: 'Approved' | 'Rejected';
+  assessorType: 'human' | 'automated' | 'ai_advisory';
+  createdAt: string;
+}
+
+export interface GateResultRecord {
+  enrollmentId: string;
+  missionId: string;
+  state: 'Approved' | 'Failed';
+  verifiedAt: string;
+}
+
+export interface CertificateRecord {
+  id: string;
+  enrollmentId: string;
+  contentVersionId: string;
+  verificationHash: string;
+  issuedAt: string;
+}
+
 export type IdempotencyClaim =
   | { kind: 'claimed' }
   | { kind: 'replay'; status: number; body: unknown }
@@ -90,6 +123,67 @@ export interface EnrollmentTx {
   getRoles(userId: UserId): Promise<Role[]>;
   recordEnrollmentActivated(enrollment: EnrollmentRecord): Promise<void>;
   publishPendingEvents(limit: number): Promise<string[]>;
+
+  lockEnrollment(enrollmentId: string): Promise<EnrollmentRecord | null>;
+  findMission(
+    contentVersionId: string,
+    missionId: string,
+  ): Promise<{ id: string; mandatory: boolean } | null>;
+  insertEvidence(input: {
+    id: string;
+    enrollmentId: string;
+    contentVersionId: string;
+    missionId: string;
+    commit: string;
+    artifact: string;
+    summary: string;
+    confidence: number;
+  }): Promise<EvidenceRecord>;
+  findEvidence(evidenceId: string): Promise<EvidenceRecord | null>;
+  insertAssessment(input: {
+    id: string;
+    evidenceId: string;
+    enrollmentId: string;
+    contentVersionId: string;
+    missionId: string;
+    verdict: 'Approved' | 'Rejected';
+    assessorType: 'human' | 'automated';
+    assessorId: string | null;
+    rubricVersion: string;
+    rationale: string;
+  }): Promise<AssessmentRecord>;
+  findAssessment(assessmentId: string): Promise<AssessmentRecord | null>;
+  insertGateResult(input: {
+    enrollmentId: string;
+    contentVersionId: string;
+    missionId: string;
+    evidenceId: string;
+    assessmentId: string;
+    verifiedBy: 'human' | 'automated';
+    actorId: string | null;
+  }): Promise<GateResultRecord>;
+  findGateResult(
+    enrollmentId: string,
+    missionId: string,
+  ): Promise<GateResultRecord | null>;
+  insertCertificate(input: {
+    id: string;
+    enrollmentId: string;
+    contentVersionId: string;
+    verificationHash: string;
+    issuedAt: string;
+  }): Promise<CertificateRecord>;
+  findCertificate(enrollmentId: string): Promise<CertificateRecord | null>;
+  markEnrollmentCompleted(enrollmentId: string): Promise<boolean>;
+  recordEvent(input: {
+    eventType: string;
+    aggregateType: string;
+    aggregateId: string;
+    aggregateVersion: number;
+    data: Record<string, unknown>;
+    actorType?: 'user' | 'system';
+    actorId?: string | null;
+  }): Promise<void>;
 }
 
 export interface EnrollmentStore {

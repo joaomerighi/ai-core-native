@@ -11,6 +11,12 @@ describe('progressPercent', () => {
     expect(progressPercent(0, 0)).toBe(100);
   });
 
+  it('stays total for non-finite inputs', () => {
+    expect(progressPercent(0, Number.NaN)).toBe(100);
+    expect(progressPercent(Number.NaN, 45)).toBe(0);
+    expect(progressPercent(Number.POSITIVE_INFINITY, 45)).toBe(0);
+  });
+
   it('stays within 0..100 for any input (INV-11)', () => {
     fc.assert(
       fc.property(

@@ -41,6 +41,12 @@ ADR-0002 chose Auth.js as the OIDC provider. The project now uses Clerk, selecte
 - Guardrails: Clerk email verification and bot protection, API rate limiting, and an AI cost cap per account.
 - `npm run roles:grant -- --role <role> --email <email>` bootstraps the first admin.
 
+## Role Model (v1)
+
+- One active role per user in `user_roles` (global), read as the highest active role.
+- Context-scoped roles (per cohort or tenant) are a future extension; 01.4 ID-1 documents this.
+- Role grants are explicit, audited and revocable (`npm run roles:grant`).
+
 ## Alternatives Considered
 
 - **Auth.js (ADR-0002):** open source and self-hosted, but more setup and operations for the same outcome.

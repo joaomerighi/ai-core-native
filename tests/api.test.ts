@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
+import { toScopes } from '../src/api/auth';
 import { loadConfig } from '../src/api/config';
 import { InMemoryStore } from '../src/api/in-memory-store';
 import type { UserId } from '../src/contracts/enrollment';
@@ -15,7 +16,7 @@ const ENROLLMENT = 'enr_01JABCDEFGHJKMNPQRSTVWXYZ4';
 const NOW = '2026-12-10T17:35:00Z';
 const FUTURE = '2030-01-01T00:00:00Z';
 
-function setup() {
+function setup(overrides: Record<string, string> = {}) {
   const store = new InMemoryStore();
   store.cohorts.set(COHORT, {
     id: COHORT,
@@ -29,7 +30,7 @@ function setup() {
   store.access.add(`${OTHER}:${COURSE}`);
   const app = createApp({
     store,
-    config: loadConfig({ AUTH_MODE: 'dev' } as NodeJS.ProcessEnv),
+    config: loadConfig({ AUTH_MODE: 'dev', ...overrides } as NodeJS.ProcessEnv),
   });
   return { app, store };
 }
@@ -271,5 +272,338 @@ describe('enrollment API', () => {
       },
     );
     expect(res.status).toBe(404);
+  });
+
+  it('rate limits writes and sets Retry-After', async () => {
+    const { app } = setup({ RATE_LIMIT_WRITES: '2' });
+    expect((await postEnrollment(app, { key: 'rate-key-1' })).status).not.toBe(
+      429,
+    );
+    expect((await postEnrollment(app, { key: 'rate-key-2' })).status).not.toBe(
+      429,
+    );
+
+    const limited = await postEnrollment(app, { key: 'rate-key-3' });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toMatch(/^\d+$/);
+  });
+
+  it('requires the enrollment:read scope for progress', async () => {
+    const { app, store } = setup();
+    seedEnrollment(store);
+
+    const denied = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
+      headers: { authorization: `Bearer dev:${STUDENT}:student:course:read` },
+    });
+    expect(denied.status).toBe(403);
+
+    const allowed = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/progress`,
+      {
+        headers: {
+          authorization: `Bearer dev:${STUDENT}:student:enrollment:read`,
+        },
+      },
+    );
+    expect(allowed.status).toBe(200);
+  });
+
+  it('requires enrollment:write to create an enrollment', async () => {
+    const { app } = setup();
+    const denied = await app.request('/v1/enrollments', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer dev:${STUDENT}:student:course:read`,
+        'content-type': 'application/json',
+        'idempotency-key': 'scope-write-key-1',
+      },
+      body: JSON.stringify({ cohortId: COHORT }),
+    });
+    expect(denied.status).toBe(403);
+  });
+
+  it('fails closed for delegated scopes with no recognized value', () => {
+    expect(toScopes(['openid', 'profile'], [])).toEqual([]);
+    expect(toScopes(['course:read'], [])).toEqual(['course:read']);
+    expect(toScopes([], ['course:read'])).toEqual(['course:read']);
+  });
+
+  it('returns a structured 404 for unknown routes', async () => {
+    const { app } = setup();
+    const res = await app.request('/nope');
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.error.code).toBe('NOT_FOUND');
+    expect(body.error.requestId).toMatch(/^req_/);
+  });
+
+  const setupMutations = () => {
+    const { app, store } = setup();
+    store.missions.set(VERSION, [{ id: 'p01', mandatory: true }]);
+    store.enrollments.set(ENROLLMENT, {
+      id: ENROLLMENT,
+      studentId: STUDENT as UserId,
+      cohortId: COHORT,
+      contentVersionId: VERSION,
+      state: 'Active',
+      startedAt: NOW,
+    });
+    store.progress.set(ENROLLMENT, {
+      mandatoryGates: 1,
+      approvedGates: 0,
+      byTier: [
+        { tier: 1, approved: 0, total: 1 },
+        { tier: 2, approved: 0, total: 0 },
+        { tier: 3, approved: 0, total: 0 },
+      ],
+      missions: [],
+      updatedAt: NOW,
+    });
+    return { app, store };
+  };
+
+  const evidenceBody = {
+    enrollmentId: ENROLLMENT,
+    missionId: 'p01',
+    commit: 'a1b2c3d',
+    artifact: 'docs/SPEC.md',
+    summary: 'A summary that is definitely longer than twenty five characters.',
+    confidence: 2,
+  };
+
+  const postEvidence = (
+    app: ReturnType<typeof setup>['app'],
+    headers = auth(STUDENT),
+    key = 'evidence-key-1',
+  ) =>
+    app.request('/v1/evidence', {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify(evidenceBody),
+    });
+
+  const postAssessment = (
+    app: ReturnType<typeof setup>['app'],
+    evidenceId: string,
+    verdict: 'Approved' | 'Rejected' = 'Approved',
+    key = 'assess-key-1',
+  ) =>
+    app.request(`/v1/evidence/${evidenceId}/assessments`, {
+      method: 'POST',
+      headers: {
+        ...auth(INSTRUCTOR, 'instructor'),
+        'content-type': 'application/json',
+        'idempotency-key': key,
+      },
+      body: JSON.stringify({
+        verdict,
+        assessorType: 'automated',
+        rubricVersion: 'v1',
+        rationale: 'The evidence is complete and verifiable.',
+      }),
+    });
+
+  it('submits evidence idempotently and hides it from others', async () => {
+    const { app } = setupMutations();
+    const first = await postEvidence(app);
+    expect(first.status).toBe(201);
+    const body = await first.json();
+    expect(body.version).toBe(1);
+
+    const replay = await postEvidence(app);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(body);
+
+    const hidden = await postEvidence(app, auth(OTHER), 'evidence-key-2');
+    expect(hidden.status).toBe(404);
+  });
+
+  it('rejects a mission outside the enrollment version', async () => {
+    const { app } = setupMutations();
+    const res = await app.request('/v1/evidence', {
+      method: 'POST',
+      headers: {
+        ...auth(STUDENT),
+        'content-type': 'application/json',
+        'idempotency-key': 'evidence-key-3',
+      },
+      body: JSON.stringify({ ...evidenceBody, missionId: 'nope' }),
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('MISSION_NOT_IN_VERSION');
+  });
+
+  it('lets staff assess evidence but not students', async () => {
+    const { app } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+
+    const denied = await app.request(
+      `/v1/evidence/${evidence.id}/assessments`,
+      {
+        method: 'POST',
+        headers: {
+          ...auth(STUDENT),
+          'content-type': 'application/json',
+          'idempotency-key': 'assess-key-1',
+        },
+        body: JSON.stringify({
+          verdict: 'Approved',
+          assessorType: 'automated',
+          rubricVersion: 'v1',
+          rationale: 'The evidence is complete and verifiable.',
+        }),
+      },
+    );
+    expect(denied.status).toBe(403);
+
+    expect((await postAssessment(app, evidence.id)).status).toBe(201);
+  });
+
+  it('approves a gate from an approved assessment and issues the certificate', async () => {
+    const { app, store } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+    const assessment = await (await postAssessment(app, evidence.id)).json();
+
+    const gate = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/gates/p01/approve`,
+      {
+        method: 'POST',
+        headers: {
+          ...auth(INSTRUCTOR, 'instructor'),
+          'content-type': 'application/json',
+          'idempotency-key': 'gate-key-1',
+        },
+        body: JSON.stringify({ assessmentId: assessment.id }),
+      },
+    );
+    expect(gate.status).toBe(201);
+    const gateBody = await gate.json();
+    expect(gateBody.certificateId).toMatch(/^crt_/);
+    expect(store.enrollments.get(ENROLLMENT)?.state).toBe('Completed');
+
+    const recovery = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/certificate`,
+      {
+        method: 'POST',
+        headers: { ...auth(STUDENT), 'idempotency-key': 'cert-key-1' },
+        body: '',
+      },
+    );
+    expect(recovery.status).toBe(200);
+    expect((await recovery.json()).id).toBe(gateBody.certificateId);
+  });
+
+  it('rejects a gate from a rejected assessment', async () => {
+    const { app } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+    const assessment = await (
+      await postAssessment(app, evidence.id, 'Rejected', 'assess-key-2')
+    ).json();
+
+    const gate = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/gates/p01/approve`,
+      {
+        method: 'POST',
+        headers: {
+          ...auth(INSTRUCTOR, 'instructor'),
+          'content-type': 'application/json',
+          'idempotency-key': 'gate-key-2',
+        },
+        body: JSON.stringify({ assessmentId: assessment.id }),
+      },
+    );
+    expect(gate.status).toBe(409);
+    expect((await gate.json()).error.code).toBe('ASSESSMENT_NOT_APPROVED');
+  });
+
+  it('rejects a second final assessment for the same evidence', async () => {
+    const { app } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+    expect(
+      (await postAssessment(app, evidence.id, 'Approved', 'assess-key-a'))
+        .status,
+    ).toBe(201);
+
+    const duplicate = await postAssessment(
+      app,
+      evidence.id,
+      'Approved',
+      'assess-key-b',
+    );
+    expect(duplicate.status).toBe(409);
+    expect((await duplicate.json()).error.code).toBe(
+      'EVIDENCE_ALREADY_ASSESSED',
+    );
+  });
+
+  it('blocks certificate issuance for a cancelled enrollment', async () => {
+    const { app, store } = setupMutations();
+    const enrollment = store.enrollments.get(ENROLLMENT);
+    if (enrollment)
+      store.enrollments.set(ENROLLMENT, { ...enrollment, state: 'Cancelled' });
+
+    const res = await app.request(`/v1/enrollments/${ENROLLMENT}/certificate`, {
+      method: 'POST',
+      headers: { ...auth(STUDENT), 'idempotency-key': 'cert-cancelled-1' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('ENROLLMENT_NOT_ACTIVE');
+  });
+
+  it('re-checks gates before replaying an existing certificate', async () => {
+    const { app, store } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+    const assessment = await (await postAssessment(app, evidence.id)).json();
+    await app.request(`/v1/enrollments/${ENROLLMENT}/gates/p01/approve`, {
+      method: 'POST',
+      headers: {
+        ...auth(INSTRUCTOR, 'instructor'),
+        'content-type': 'application/json',
+        'idempotency-key': 'gate-recheck-1',
+      },
+      body: JSON.stringify({ assessmentId: assessment.id }),
+    });
+
+    const snapshot = store.progress.get(ENROLLMENT);
+    if (snapshot)
+      store.progress.set(ENROLLMENT, { ...snapshot, mandatoryGates: 2 });
+
+    const res = await app.request(`/v1/enrollments/${ENROLLMENT}/certificate`, {
+      method: 'POST',
+      headers: { ...auth(STUDENT), 'idempotency-key': 'cert-recheck-1' },
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe('GATES_INCOMPLETE');
+  });
+
+  it('blocks staff from approving gates in their own enrollment', async () => {
+    const { app, store } = setupMutations();
+    const enrollment = store.enrollments.get(ENROLLMENT);
+    if (enrollment) {
+      store.enrollments.set(ENROLLMENT, {
+        ...enrollment,
+        studentId: INSTRUCTOR as UserId,
+      });
+    }
+
+    const res = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/gates/p01/approve`,
+      {
+        method: 'POST',
+        headers: {
+          ...auth(INSTRUCTOR, 'instructor'),
+          'content-type': 'application/json',
+          'idempotency-key': 'self-gate-1',
+        },
+        body: JSON.stringify({
+          assessmentId: 'asm_01JABCDEFGHJKMNPQRSTVWXYZ9',
+        }),
+      },
+    );
+    expect(res.status).toBe(403);
   });
 });

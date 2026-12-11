@@ -1,10 +1,14 @@
 import type { UserId } from '../contracts/enrollment';
 import type { Role } from '../contracts/roles';
 import type {
+  AssessmentRecord,
+  CertificateRecord,
   CohortRecord,
   EnrollmentRecord,
   EnrollmentStore,
   EnrollmentTx,
+  EvidenceRecord,
+  GateResultRecord,
   ProgressSnapshot,
 } from './enrollment-store';
 import { newId } from './ids';
@@ -40,6 +44,11 @@ export class InMemoryStore implements EnrollmentStore {
   progress = new Map<string, ProgressSnapshot>();
   identities = new Map<string, UserId>();
   roles = new Map<string, Role[]>();
+  missions = new Map<string, Array<{ id: string; mandatory: boolean }>>();
+  evidence = new Map<string, EvidenceRecord>();
+  assessments = new Map<string, AssessmentRecord>();
+  gateResults = new Map<string, GateResultRecord>();
+  certificates = new Map<string, CertificateRecord>();
   events: Array<{
     eventId: string;
     eventType: string;
@@ -61,6 +70,11 @@ export class InMemoryStore implements EnrollmentStore {
       progress: this.progress,
       identities: this.identities,
       roles: this.roles,
+      missions: this.missions,
+      evidence: this.evidence,
+      assessments: this.assessments,
+      gateResults: this.gateResults,
+      certificates: this.certificates,
       events: this.events,
       revokedAccess: this.revokedAccess,
     });
@@ -74,6 +88,11 @@ export class InMemoryStore implements EnrollmentStore {
       this.progress = snapshot.progress;
       this.identities = snapshot.identities;
       this.roles = snapshot.roles;
+      this.missions = snapshot.missions;
+      this.evidence = snapshot.evidence;
+      this.assessments = snapshot.assessments;
+      this.gateResults = snapshot.gateResults;
+      this.certificates = snapshot.certificates;
       this.events = snapshot.events;
       this.revokedAccess = snapshot.revokedAccess;
       throw error;
@@ -180,6 +199,153 @@ export class InMemoryStore implements EnrollmentStore {
           .slice(0, limit);
         for (const event of pending) event.published = true;
         return pending.map((event) => event.eventId);
+      },
+
+      lockEnrollment: async (enrollmentId) =>
+        this.enrollments.get(enrollmentId) ?? null,
+
+      findMission: async (contentVersionId, missionId) =>
+        (this.missions.get(contentVersionId) ?? []).find(
+          (mission) => mission.id === missionId,
+        ) ?? null,
+
+      insertEvidence: async (input) => {
+        const version =
+          Math.max(
+            0,
+            ...[...this.evidence.values()]
+              .filter(
+                (row) =>
+                  row.enrollmentId === input.enrollmentId &&
+                  row.missionId === input.missionId,
+              )
+              .map((row) => row.version),
+          ) + 1;
+        const record: EvidenceRecord = {
+          id: input.id,
+          enrollmentId: input.enrollmentId,
+          missionId: input.missionId,
+          version,
+          submittedAt: new Date().toISOString(),
+        };
+        this.evidence.set(record.id, record);
+        return record;
+      },
+
+      findEvidence: async (evidenceId) => this.evidence.get(evidenceId) ?? null,
+
+      insertAssessment: async (input) => {
+        const alreadyFinal = [...this.assessments.values()].some(
+          (row) =>
+            row.evidenceId === input.evidenceId &&
+            row.verdict === 'Approved' &&
+            row.assessorType !== 'ai_advisory',
+        );
+        if (input.verdict === 'Approved' && alreadyFinal) {
+          const error = new Error('duplicate final assessment') as Error & {
+            code?: string;
+          };
+          error.code = '23505';
+          throw error;
+        }
+        const record: AssessmentRecord = {
+          id: input.id,
+          evidenceId: input.evidenceId,
+          enrollmentId: input.enrollmentId,
+          missionId: input.missionId,
+          verdict: input.verdict,
+          assessorType: input.assessorType,
+          createdAt: new Date().toISOString(),
+        };
+        this.assessments.set(record.id, record);
+        return record;
+      },
+
+      findAssessment: async (assessmentId) =>
+        this.assessments.get(assessmentId) ?? null,
+
+      insertGateResult: async (input) => {
+        const key = `${input.enrollmentId}:${input.missionId}`;
+        if (this.gateResults.has(key)) {
+          const error = new Error('duplicate gate result') as Error & {
+            code?: string;
+          };
+          error.code = '23505';
+          throw error;
+        }
+        const record: GateResultRecord = {
+          enrollmentId: input.enrollmentId,
+          missionId: input.missionId,
+          state: 'Approved',
+          verifiedAt: new Date().toISOString(),
+        };
+        this.gateResults.set(key, record);
+
+        // Mirror the derived progress of the real store.
+        const enrollment = this.enrollments.get(input.enrollmentId);
+        const mission = enrollment
+          ? (this.missions.get(enrollment.contentVersionId) ?? []).find(
+              (candidate) => candidate.id === input.missionId,
+            )
+          : undefined;
+        const snapshot = this.progress.get(input.enrollmentId);
+        if (mission?.mandatory && snapshot) {
+          this.progress.set(input.enrollmentId, {
+            ...snapshot,
+            approvedGates: snapshot.approvedGates + 1,
+          });
+        }
+        return record;
+      },
+
+      findGateResult: async (enrollmentId, missionId) =>
+        this.gateResults.get(`${enrollmentId}:${missionId}`) ?? null,
+
+      insertCertificate: async (input) => {
+        if (this.certificates.has(input.enrollmentId)) {
+          const error = new Error('duplicate certificate') as Error & {
+            code?: string;
+          };
+          error.code = '23505';
+          throw error;
+        }
+        const record: CertificateRecord = {
+          id: input.id,
+          enrollmentId: input.enrollmentId,
+          contentVersionId: input.contentVersionId,
+          verificationHash: input.verificationHash,
+          issuedAt: input.issuedAt,
+        };
+        this.certificates.set(record.enrollmentId, record);
+        return record;
+      },
+
+      findCertificate: async (enrollmentId) =>
+        this.certificates.get(enrollmentId) ?? null,
+
+      markEnrollmentCompleted: async (enrollmentId) => {
+        const enrollment = this.enrollments.get(enrollmentId);
+        if (
+          !enrollment ||
+          (enrollment.state !== 'Active' &&
+            enrollment.state !== 'AwaitingCertification')
+        ) {
+          return false;
+        }
+        this.enrollments.set(enrollmentId, {
+          ...enrollment,
+          state: 'Completed',
+        });
+        return true;
+      },
+
+      recordEvent: async (input) => {
+        this.events.push({
+          eventId: newId('evt'),
+          eventType: input.eventType,
+          aggregateId: input.aggregateId,
+          published: false,
+        });
       },
     };
   }

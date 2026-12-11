@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/v1/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit evidence for a mission */
+        post: operations["submitEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/evidence/{evidenceId}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a final assessment (staff only, never AI) */
+        post: operations["assessEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollmentId}/gates/{missionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a gate from a final approved assessment (staff only) */
+        post: operations["approveGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{enrollmentId}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue (or recover) the enrollment certificate */
+        post: operations["issueCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -135,8 +203,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        IssueCertificateResponse: {
+            id: string;
+            enrollmentId: components["schemas"]["EnrollmentId"];
+            contentVersionId: components["schemas"]["ContentVersionId"];
+            verificationHash: string;
+            /** Format: date-time */
+            issuedAt: string;
+        };
         /** @enum {string} */
-        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INTERNAL_ERROR";
+        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "NOT_FOUND" | "ENROLLMENT_NOT_ACTIVE" | "MISSION_NOT_IN_VERSION" | "EVIDENCE_NOT_FOUND" | "ASSESSMENT_NOT_FOUND" | "ASSESSMENT_NOT_APPROVED" | "EVIDENCE_ALREADY_ASSESSED" | "GATES_INCOMPLETE" | "GATE_ALREADY_APPROVED" | "INTERNAL_ERROR";
         Error: {
             code: components["schemas"]["ErrorCode"];
             message: string;
@@ -308,6 +384,232 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    submitEvidence: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated key, stable across retries of the same intent
+                 *     (8-64 characters). Reusing a key with a different body fails with 422.
+                 * @example 6b3f0c2e-8a41-4d9b-9c77-2f9a1e5d0b12
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enrollmentId: components["schemas"]["EnrollmentId"];
+                    missionId: string;
+                    commit: string;
+                    artifact?: string;
+                    summary: string;
+                    /** @enum {integer} */
+                    confidence: 1 | 2 | 3;
+                };
+            };
+        };
+        responses: {
+            /** @description Idempotent replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Evidence submitted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        enrollmentId: components["schemas"]["EnrollmentId"];
+                        missionId: string;
+                        version: number;
+                        /** Format: date-time */
+                        submittedAt: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["EnrollmentNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    assessEvidence: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated key, stable across retries of the same intent
+                 *     (8-64 characters). Reusing a key with a different body fails with 422.
+                 * @example 6b3f0c2e-8a41-4d9b-9c77-2f9a1e5d0b12
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                evidenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    verdict: "Approved" | "Rejected";
+                    /** @enum {string} */
+                    assessorType: "human" | "automated";
+                    rubricVersion: string;
+                    rationale: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Idempotent replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Assessment recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        evidenceId: string;
+                        /** @enum {string} */
+                        verdict: "Approved" | "Rejected";
+                        /** @enum {string} */
+                        assessorType: "human" | "automated";
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["EnrollmentNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    approveGate: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated key, stable across retries of the same intent
+                 *     (8-64 characters). Reusing a key with a different body fails with 422.
+                 * @example 6b3f0c2e-8a41-4d9b-9c77-2f9a1e5d0b12
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                enrollmentId: components["schemas"]["EnrollmentId"];
+                missionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    assessmentId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Idempotent replay. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Gate approved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enrollmentId: components["schemas"]["EnrollmentId"];
+                        missionId: string;
+                        /** @enum {string} */
+                        state: "Approved";
+                        /** Format: date-time */
+                        verifiedAt: string;
+                        certificateId: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["EnrollmentNotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    issueCertificate: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client-generated key, stable across retries of the same intent
+                 *     (8-64 characters). Reusing a key with a different body fails with 422.
+                 * @example 6b3f0c2e-8a41-4d9b-9c77-2f9a1e5d0b12
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                enrollmentId: components["schemas"]["EnrollmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Existing certificate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCertificateResponse"];
+                };
+            };
+            /** @description Certificate issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCertificateResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["EnrollmentNotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -381,6 +683,7 @@ export interface operations {
             200: components["responses"]["ProgressRead"];
             304: components["responses"]["NotModified"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["EnrollmentNotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];

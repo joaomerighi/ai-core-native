@@ -43,6 +43,7 @@ formacao-ai-native/
 │   ├── architecture/   # 03.1 .. 03.5
 │   ├── adr/            # 0001 .. 0010
 │   ├── audit/          # consolidated audits
+│   ├── verification/   # phase 06 documents
 │   ├── a2a/             # agent card, llms.txt, OAuth scopes
 │   ├── quality/        # quality system and exit checklist
 │   ├── context/        # repo map, canonical examples, 02.4
@@ -59,6 +60,8 @@ formacao-ai-native/
 │   └── index.ts
 ├── e2e/
 │   └── prototype.spec.ts
+├── evals/             # AI eval harness (types, scorers, runner, dataset)
+├── perf/              # load/chaos scripts, k6 artifact and baselines
 ├── prototypes/
 │   └── enrollment/{index.html,styles.css}
 ├── scripts/

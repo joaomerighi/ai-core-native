@@ -83,11 +83,27 @@ const recordGate = async (
   state: 'Approved' | 'Failed',
 ): Promise<void> => {
   const evidenceId = await insertEvidence(enrollmentId, mission);
+  const assessmentId = newId('asm');
+  await pool.query(
+    `INSERT INTO assessments
+       (id, evidence_id, enrollment_id, content_version_id, mission_id,
+        verdict, assessor_type, assessor_id, rubric_version, rationale)
+     VALUES ($1, $2, $3, $4, $5, $6, 'automated', 'system:integration', 'v1',
+             'Integration assessment with enough characters.')`,
+    [
+      assessmentId,
+      evidenceId,
+      enrollmentId,
+      version,
+      mission,
+      state === 'Approved' ? 'Approved' : 'Rejected',
+    ],
+  );
   await pool.query(
     `INSERT INTO gate_results
-       (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
-     VALUES ($1, $2, $3, $4, $5, 'automated')`,
-    [enrollmentId, version, mission, evidenceId, state],
+       (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
+     VALUES ($1, $2, $3, $4, $5, $6, 'automated')`,
+    [enrollmentId, version, mission, evidenceId, assessmentId, state],
   );
 };
 
@@ -205,7 +221,9 @@ try {
   const inProgressKey = newId('idem');
   const inProgressCohort = await createCohort(5);
   const inProgressHash = createHash('sha256')
-    .update(JSON.stringify({ cohortId: inProgressCohort }))
+    .update(
+      `POST /v1/enrollments ${JSON.stringify({ cohortId: inProgressCohort })}`,
+    )
     .digest('hex');
   await pool.query(
     `INSERT INTO idempotency_keys (key, student_id, request_hash, state, expires_at)
@@ -309,6 +327,68 @@ try {
     [],
   );
   pass('role grant replaces the previous one and revocation takes effect');
+
+  // ---------------------------------------------------------------- A6 mutations
+  const evidenceResponse = await app.request('/v1/evidence', {
+    method: 'POST',
+    headers: { ...auth(student), 'idempotency-key': newId('idem') },
+    body: JSON.stringify({
+      enrollmentId: createdBody.id,
+      missionId: 'p04',
+      commit: 'deadbee',
+      artifact: 'docs/X.md',
+      summary: 'Integration evidence summary with enough characters.',
+      confidence: 2,
+    }),
+  });
+  assert.equal(evidenceResponse.status, 201);
+  const evidenceBody = await evidenceResponse.json();
+  assert.equal(evidenceBody.version, 1);
+  pass('A6.1 evidence submitted');
+
+  const assessmentResponse = await app.request(
+    `/v1/evidence/${evidenceBody.id}/assessments`,
+    {
+      method: 'POST',
+      headers: {
+        ...auth(third, 'instructor'),
+        'idempotency-key': newId('idem'),
+      },
+      body: JSON.stringify({
+        verdict: 'Approved',
+        assessorType: 'automated',
+        rubricVersion: 'v1',
+        rationale: 'Integration assessment with enough characters.',
+      }),
+    },
+  );
+  assert.equal(assessmentResponse.status, 201);
+  const assessmentBody = await assessmentResponse.json();
+  pass('A6.2 assessment recorded');
+
+  const gateResponse = await app.request(
+    `/v1/enrollments/${createdBody.id}/gates/p04/approve`,
+    {
+      method: 'POST',
+      headers: {
+        ...auth(third, 'instructor'),
+        'idempotency-key': newId('idem'),
+      },
+      body: JSON.stringify({ assessmentId: assessmentBody.id }),
+    },
+  );
+  assert.equal(gateResponse.status, 201);
+  pass('A6.3 gate approved from an approved assessment');
+
+  const earlyCertificate = await app.request(
+    `/v1/enrollments/${createdBody.id}/certificate`,
+    {
+      method: 'POST',
+      headers: { ...auth(student), 'idempotency-key': newId('idem') },
+    },
+  );
+  assert.equal(earlyCertificate.status, 409);
+  pass('A6.4 certificate blocked until every gate is approved');
 
   // ---------------------------------------------------------------- outbox + audit
   const outboxRow = await pool.query(

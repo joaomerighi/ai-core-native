@@ -99,6 +99,7 @@ curl -s "$SERVICE_URL/healthz"
 
 ```bash
 docker run --rm -p 8080:8080 --network host \
+  -e NODE_ENV=development \
   -e DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/course \
   -e AUTH_MODE=dev \
   core-ai-native-api:test

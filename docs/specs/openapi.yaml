@@ -26,6 +26,190 @@ security:
   - bearerAuth: []
 
 paths:
+  /v1/evidence:
+    post:
+      tags: [Mutations]
+      operationId: submitEvidence
+      summary: Submit evidence for a mission
+      security:
+        - bearerAuth: []
+        - oauth2: [enrollment:write]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enrollmentId, missionId, commit, summary, confidence]
+              properties:
+                enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+                missionId: { type: string, minLength: 1, maxLength: 100 }
+                commit: { type: string, minLength: 4, maxLength: 100 }
+                artifact: { type: string, maxLength: 300 }
+                summary: { type: string, minLength: 25, maxLength: 2000 }
+                confidence: { type: integer, enum: [1, 2, 3] }
+      responses:
+        '201':
+          description: Evidence submitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, enrollmentId, missionId, version, submittedAt]
+                properties:
+                  id: { type: string, pattern: '^evd_' }
+                  enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+                  missionId: { type: string }
+                  version: { type: integer, minimum: 1 }
+                  submittedAt: { type: string, format: date-time }
+        '200': { description: Idempotent replay. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EnrollmentNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/evidence/{evidenceId}/assessments:
+    post:
+      tags: [Mutations]
+      operationId: assessEvidence
+      summary: Record a final assessment (staff only, never AI)
+      security:
+        - bearerAuth: []
+        - oauth2: [assessment:write]
+      parameters:
+        - name: evidenceId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^evd_' }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [verdict, assessorType, rubricVersion, rationale]
+              properties:
+                verdict: { type: string, enum: [Approved, Rejected] }
+                assessorType: { type: string, enum: [human, automated] }
+                rubricVersion: { type: string, minLength: 1, maxLength: 50 }
+                rationale: { type: string, minLength: 20, maxLength: 2000 }
+      responses:
+        '201':
+          description: Assessment recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, evidenceId, verdict, assessorType, createdAt]
+                properties:
+                  id: { type: string, pattern: '^asm_' }
+                  evidenceId: { type: string }
+                  verdict: { type: string, enum: [Approved, Rejected] }
+                  assessorType: { type: string, enum: [human, automated] }
+                  createdAt: { type: string, format: date-time }
+        '200': { description: Idempotent replay. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EnrollmentNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/enrollments/{enrollmentId}/gates/{missionId}/approve:
+    post:
+      tags: [Mutations]
+      operationId: approveGate
+      summary: Approve a gate from a final approved assessment (staff only)
+      security:
+        - bearerAuth: []
+        - oauth2: [assessment:write]
+      parameters:
+        - name: enrollmentId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EnrollmentId' }
+        - name: missionId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [assessmentId]
+              properties:
+                assessmentId: { type: string, pattern: '^asm_' }
+      responses:
+        '201':
+          description: Gate approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enrollmentId, missionId, state, verifiedAt, certificateId]
+                properties:
+                  enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+                  missionId: { type: string }
+                  state: { type: string, enum: [Approved] }
+                  verifiedAt: { type: string, format: date-time }
+                  certificateId: { type: [string, 'null'] }
+        '200': { description: Idempotent replay. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EnrollmentNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /v1/enrollments/{enrollmentId}/certificate:
+    post:
+      tags: [Mutations]
+      operationId: issueCertificate
+      summary: Issue (or recover) the enrollment certificate
+      security:
+        - bearerAuth: []
+        - oauth2: [enrollment:write]
+      parameters:
+        - name: enrollmentId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EnrollmentId' }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Existing certificate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueCertificateResponse'
+        '201':
+          description: Certificate issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueCertificateResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/EnrollmentNotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
   /healthz:
     get:
       tags: [Operations]
@@ -112,6 +296,8 @@ paths:
           $ref: '#/components/responses/NotModified'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/EnrollmentNotFound'
         '429':
@@ -135,6 +321,8 @@ components:
             'course:read': Read published course content
             'enrollment:read': Read the user's own enrollment progress
             'evidence:draft': Create an evidence draft
+            'enrollment:write': First-party mutation of an enrollment
+            'assessment:write': First-party assessment and gate approval
 
   parameters:
     IdempotencyKey:
@@ -299,6 +487,17 @@ components:
           type: string
           format: date-time
 
+    IssueCertificateResponse:
+      type: object
+      additionalProperties: false
+      required: [id, enrollmentId, contentVersionId, verificationHash, issuedAt]
+      properties:
+        id: { type: string, pattern: '^crt_' }
+        enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+        contentVersionId: { $ref: '#/components/schemas/ContentVersionId' }
+        verificationHash: { type: string, minLength: 16 }
+        issuedAt: { type: string, format: date-time }
+
     ErrorCode:
       type: string
       enum:
@@ -315,6 +514,15 @@ components:
         - ENROLLMENT_NOT_FOUND
         - RATE_LIMITED
         - PAYLOAD_TOO_LARGE
+        - NOT_FOUND
+        - ENROLLMENT_NOT_ACTIVE
+        - MISSION_NOT_IN_VERSION
+        - EVIDENCE_NOT_FOUND
+        - ASSESSMENT_NOT_FOUND
+        - ASSESSMENT_NOT_APPROVED
+        - EVIDENCE_ALREADY_ASSESSED
+        - GATES_INCOMPLETE
+        - GATE_ALREADY_APPROVED
         - INTERNAL_ERROR
 
     Error:

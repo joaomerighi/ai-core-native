@@ -5,7 +5,7 @@
  * INV-12: adding an approved gate never decreases the result.
  */
 export function progressPercent(approved: number, mandatory: number): number {
-  if (mandatory <= 0) return 100;
+  if (!Number.isFinite(mandatory) || mandatory <= 0) return 100;
   const safeApproved = Number.isFinite(approved) ? Math.max(0, approved) : 0;
   const ratio = Math.min(safeApproved, mandatory) / mandatory;
   return Math.max(0, Math.min(100, Math.floor(ratio * 100)));

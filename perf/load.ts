@@ -56,7 +56,12 @@ const flakyStore: EnrollmentStore = {
 
 const app = createApp({
   store: flakyStore,
-  config: loadConfig({ AUTH_MODE: 'dev' }),
+  // The limiter has its own tests; this run measures latency.
+  config: loadConfig({
+    AUTH_MODE: 'dev',
+    RATE_LIMIT_READS: '10000000',
+    RATE_LIMIT_WRITES: '10000000',
+  }),
 });
 const server = serve({ fetch: app.fetch, port: PORT });
 

@@ -46,16 +46,37 @@ export class PostgresStore implements EnrollmentStore {
 
   async withTransaction<T>(fn: (tx: EnrollmentTx) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
+
+    // A terminated backend emits 'error' on the checked-out client; without a
+    // listener the process crashes. Mark it broken so it is destroyed, not reused.
+    let broken = false;
+    const onError = (error: Error) => {
+      broken = true;
+      // No message: Postgres errors can embed parameter values (PII).
+      console.error(
+        JSON.stringify({
+          event: 'pg_client_error',
+          code: (error as { code?: string }).code ?? 'UNKNOWN',
+        }),
+      );
+    };
+    client.on('error', onError);
+
     try {
       await client.query('BEGIN');
       const result = await fn(this.tx(client));
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      await client.query('ROLLBACK');
+      try {
+        await client.query('ROLLBACK');
+      } catch {
+        // The connection is gone; the original error is the useful one.
+      }
       throw error;
     } finally {
-      client.release();
+      client.removeListener('error', onError);
+      client.release(broken);
     }
   }
 
@@ -169,6 +190,308 @@ export class PostgresStore implements EnrollmentStore {
           [userId],
         );
         return result.rows.map((row) => row.role);
+      },
+
+      lockEnrollment: async (enrollmentId) => {
+        const result = await client.query<EnrollmentRow>(
+          `SELECT ${SELECT_ENROLLMENT} FROM enrollments WHERE id = $1 FOR UPDATE`,
+          [enrollmentId],
+        );
+        const row = result.rows[0];
+        return row ? toEnrollment(row) : null;
+      },
+
+      findMission: async (contentVersionId, missionId) => {
+        const result = await client.query<{ id: string; mandatory: boolean }>(
+          `SELECT id, mandatory FROM missions_projection
+            WHERE content_version_id = $1 AND id = $2`,
+          [contentVersionId, missionId],
+        );
+        return result.rows[0] ?? null;
+      },
+
+      insertEvidence: async (input) => {
+        // The enrollment row is locked by the caller, so max+1 is race-free.
+        const next = await client.query<{ version: number }>(
+          `SELECT COALESCE(max(version), 0) + 1 AS version FROM evidence
+            WHERE enrollment_id = $1 AND mission_id = $2`,
+          [input.enrollmentId, input.missionId],
+        );
+        const version = next.rows[0]?.version ?? 1;
+
+        const result = await client.query<{
+          id: string;
+          enrollment_id: string;
+          mission_id: string;
+          version: number;
+          submitted_at: Date;
+        }>(
+          `INSERT INTO evidence
+             (id, enrollment_id, content_version_id, mission_id, version,
+              commit_ref, artifact, summary, confidence, state, submitted_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'Submitted', now())
+           RETURNING id, enrollment_id, mission_id, version, submitted_at`,
+          [
+            input.id,
+            input.enrollmentId,
+            input.contentVersionId,
+            input.missionId,
+            version,
+            input.commit,
+            input.artifact,
+            input.summary,
+            input.confidence,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Evidence insert returned no row');
+        return {
+          id: row.id,
+          enrollmentId: row.enrollment_id,
+          missionId: row.mission_id,
+          version: row.version,
+          submittedAt: row.submitted_at.toISOString(),
+        };
+      },
+
+      findEvidence: async (evidenceId) => {
+        const result = await client.query<{
+          id: string;
+          enrollment_id: string;
+          mission_id: string;
+          version: number;
+          submitted_at: Date;
+        }>(
+          `SELECT id, enrollment_id, mission_id, version, submitted_at
+             FROM evidence WHERE id = $1`,
+          [evidenceId],
+        );
+        const row = result.rows[0];
+        return row
+          ? {
+              id: row.id,
+              enrollmentId: row.enrollment_id,
+              missionId: row.mission_id,
+              version: row.version,
+              submittedAt: row.submitted_at.toISOString(),
+            }
+          : null;
+      },
+
+      insertAssessment: async (input) => {
+        const result = await client.query<{
+          id: string;
+          evidence_id: string;
+          verdict: 'Approved' | 'Rejected';
+          assessor_type: 'human' | 'automated';
+          created_at: Date;
+        }>(
+          `INSERT INTO assessments
+             (id, evidence_id, enrollment_id, content_version_id, mission_id,
+              verdict, assessor_type, assessor_id, rubric_version, rationale)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           RETURNING id, evidence_id, verdict, assessor_type, created_at`,
+          [
+            input.id,
+            input.evidenceId,
+            input.enrollmentId,
+            input.contentVersionId,
+            input.missionId,
+            input.verdict,
+            input.assessorType,
+            input.assessorId,
+            input.rubricVersion,
+            input.rationale,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Assessment insert returned no row');
+        return {
+          id: row.id,
+          evidenceId: row.evidence_id,
+          enrollmentId: input.enrollmentId,
+          missionId: input.missionId,
+          verdict: row.verdict,
+          assessorType: row.assessor_type,
+          createdAt: row.created_at.toISOString(),
+        };
+      },
+
+      findAssessment: async (assessmentId) => {
+        const result = await client.query<{
+          id: string;
+          evidence_id: string;
+          enrollment_id: string;
+          mission_id: string;
+          verdict: 'Approved' | 'Rejected';
+          assessor_type: 'human' | 'automated' | 'ai_advisory';
+          created_at: Date;
+        }>(
+          `SELECT id, evidence_id, enrollment_id, mission_id, verdict, assessor_type, created_at
+             FROM assessments WHERE id = $1`,
+          [assessmentId],
+        );
+        const row = result.rows[0];
+        return row
+          ? {
+              id: row.id,
+              evidenceId: row.evidence_id,
+              enrollmentId: row.enrollment_id,
+              missionId: row.mission_id,
+              verdict: row.verdict,
+              assessorType: row.assessor_type,
+              createdAt: row.created_at.toISOString(),
+            }
+          : null;
+      },
+
+      insertGateResult: async (input) => {
+        const result = await client.query<{
+          enrollment_id: string;
+          mission_id: string;
+          state: 'Approved' | 'Failed';
+          verified_at: Date;
+        }>(
+          `INSERT INTO gate_results
+             (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id,
+              state, verified_by, verified_by_actor_id)
+           VALUES ($1, $2, $3, $4, $5, 'Approved', $6, $7)
+           RETURNING enrollment_id, mission_id, state, verified_at`,
+          [
+            input.enrollmentId,
+            input.contentVersionId,
+            input.missionId,
+            input.evidenceId,
+            input.assessmentId,
+            input.verifiedBy,
+            input.actorId,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Gate result insert returned no row');
+        return {
+          enrollmentId: row.enrollment_id,
+          missionId: row.mission_id,
+          state: row.state,
+          verifiedAt: row.verified_at.toISOString(),
+        };
+      },
+
+      findGateResult: async (enrollmentId, missionId) => {
+        const result = await client.query<{
+          enrollment_id: string;
+          mission_id: string;
+          state: 'Approved' | 'Failed';
+          verified_at: Date;
+        }>(
+          `SELECT enrollment_id, mission_id, state, verified_at
+             FROM gate_results WHERE enrollment_id = $1 AND mission_id = $2`,
+          [enrollmentId, missionId],
+        );
+        const row = result.rows[0];
+        return row
+          ? {
+              enrollmentId: row.enrollment_id,
+              missionId: row.mission_id,
+              state: row.state,
+              verifiedAt: row.verified_at.toISOString(),
+            }
+          : null;
+      },
+
+      insertCertificate: async (input) => {
+        const result = await client.query<{
+          id: string;
+          enrollment_id: string;
+          content_version_id: string;
+          verification_hash: string;
+          issued_at: Date;
+        }>(
+          `INSERT INTO certificates (id, enrollment_id, content_version_id, verification_hash, issued_at)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id, enrollment_id, content_version_id, verification_hash, issued_at`,
+          [
+            input.id,
+            input.enrollmentId,
+            input.contentVersionId,
+            input.verificationHash,
+            input.issuedAt,
+          ],
+        );
+        const row = result.rows[0];
+        if (!row) throw new Error('Certificate insert returned no row');
+        return {
+          id: row.id,
+          enrollmentId: row.enrollment_id,
+          contentVersionId: row.content_version_id,
+          verificationHash: row.verification_hash,
+          issuedAt: row.issued_at.toISOString(),
+        };
+      },
+
+      findCertificate: async (enrollmentId) => {
+        const result = await client.query<{
+          id: string;
+          enrollment_id: string;
+          content_version_id: string;
+          verification_hash: string;
+          issued_at: Date;
+        }>(
+          `SELECT id, enrollment_id, content_version_id, verification_hash, issued_at
+             FROM certificates WHERE enrollment_id = $1`,
+          [enrollmentId],
+        );
+        const row = result.rows[0];
+        return row
+          ? {
+              id: row.id,
+              enrollmentId: row.enrollment_id,
+              contentVersionId: row.content_version_id,
+              verificationHash: row.verification_hash,
+              issuedAt: row.issued_at.toISOString(),
+            }
+          : null;
+      },
+
+      markEnrollmentCompleted: async (enrollmentId) => {
+        const result = await client.query(
+          `UPDATE enrollments SET state = 'Completed', completed_at = now()
+            WHERE id = $1 AND state IN ('Active', 'AwaitingCertification')`,
+          [enrollmentId],
+        );
+        return (result.rowCount ?? 0) > 0;
+      },
+
+      recordEvent: async (input) => {
+        await client.query(
+          `INSERT INTO outbox
+             (event_id, event_version, aggregate_type, aggregate_id, event_type,
+              aggregate_version, payload)
+           VALUES ($1, 1, $2, $3, $4, $5, $6::jsonb)`,
+          [
+            newId('evt'),
+            input.aggregateType,
+            input.aggregateId,
+            input.eventType,
+            input.aggregateVersion,
+            JSON.stringify(input.data),
+          ],
+        );
+        if (input.actorType) {
+          await client.query(
+            `INSERT INTO audit_log
+               (actor_type, actor_id, action, resource_type, resource_id, metadata)
+             VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+            [
+              input.actorType,
+              input.actorId ?? null,
+              input.eventType,
+              input.aggregateType,
+              input.aggregateId,
+              JSON.stringify({ event: input.eventType }),
+            ],
+          );
+        }
       },
 
       publishPendingEvents: async (limit) => {

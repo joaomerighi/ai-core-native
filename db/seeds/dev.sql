@@ -71,9 +71,20 @@ FROM (SELECT row_number() OVER (ORDER BY id) AS rn, * FROM enrollments) e
 CROSS JOIN (SELECT row_number() OVER (ORDER BY sort_order) AS n, * FROM missions_projection) m
 WHERE (e.rn + m.n) % 3 <> 0;
 
-INSERT INTO gate_results (enrollment_id, content_version_id, mission_id, evidence_id, state, verified_by)
-SELECT enrollment_id, content_version_id, mission_id, id, 'Approved', 'automated'
+INSERT INTO assessments
+  (id, evidence_id, enrollment_id, content_version_id, mission_id,
+   verdict, assessor_type, assessor_id, rubric_version, rationale)
+SELECT 'asm_' || upper(lpad(to_hex((row_number() OVER (ORDER BY id)) + 1000000), 26, '0')),
+       id, enrollment_id, content_version_id, mission_id,
+       'Approved', 'automated', 'system:seed', 'v1',
+       'Seeded automated assessment for volume testing.'
 FROM evidence;
+
+INSERT INTO gate_results
+  (enrollment_id, content_version_id, mission_id, evidence_id, assessment_id, state, verified_by)
+SELECT e.enrollment_id, e.content_version_id, e.mission_id, e.id, a.id, 'Approved', 'automated'
+FROM evidence e
+JOIN assessments a ON a.evidence_id = e.id;
 
 -- Idempotency records
 INSERT INTO idempotency_keys (key, student_id, request_hash, state, response_status, response_body, expires_at)
