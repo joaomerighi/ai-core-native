@@ -29,6 +29,8 @@ from `0002` onward follows the convention above.
 | 0005      | 03.2 / 03.4 | Outbox `event_id` + `event_version`                        | ACCESS EXCLUSIVE on outbox (small)      | Forward fix    |
 | 0006      | 03.2        | Block `TRUNCATE` on append-only tables                     | SHARE ROW EXCLUSIVE                     | Forward fix    |
 | 0007      | 04.5 / 07.4 | Agent audit entries always name the agent                  | SHARE ROW EXCLUSIVE (validated)         | Forward fix    |
+| 0008      | 07.3 / 04.5 | User identities + migration backfill                       | SHARE ROW EXCLUSIVE                     | Forward fix    |
+| 0009      | 07.3 / 04.5 | Domain-owned user roles with history                       | SHARE ROW EXCLUSIVE                     | Forward fix    |
 
 ## Applying
 

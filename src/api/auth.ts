@@ -2,11 +2,12 @@ import { getAuth } from '@clerk/hono';
 import { createMiddleware } from 'hono/factory';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { UserId } from '../contracts/enrollment';
+import { highestRole, type Role } from '../contracts/roles';
 import type { Config } from './config';
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 
-export type Role = 'student' | 'instructor' | 'admin';
+export type { Role };
 
 export interface AuthUser {
   userId: UserId;
@@ -96,15 +97,17 @@ export function clerkUserMiddleware(store: EnrollmentStore) {
     const email =
       typeof claims?.['email'] === 'string' ? claims['email'] : null;
 
-    const user = await store.withTransaction((tx) =>
-      tx.findOrProvisionUser({
+    const user = await store.withTransaction(async (tx) => {
+      const provisioned = await tx.findOrProvisionUser({
         provider: 'clerk',
         subject: auth.userId as string,
         email,
-      }),
-    );
+      });
+      const roles = await tx.getRoles(provisioned.userId);
+      return { userId: provisioned.userId, role: highestRole(roles) };
+    });
 
-    c.set('user', { userId: user.userId, role: 'student' });
+    c.set('user', user);
     await next();
   });
 }

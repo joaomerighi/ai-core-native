@@ -1,4 +1,5 @@
 import type { UserId } from '../contracts/enrollment';
+import type { Role } from '../contracts/roles';
 import type {
   CohortRecord,
   EnrollmentRecord,
@@ -37,6 +38,7 @@ export class InMemoryStore implements EnrollmentStore {
   idempotency = new Map<string, IdempotencyRecord>();
   progress = new Map<string, ProgressSnapshot>();
   identities = new Map<string, UserId>();
+  roles = new Map<string, Role[]>();
 
   private key(key: string, studentId: UserId): string {
     return `${key}:${studentId}`;
@@ -50,6 +52,7 @@ export class InMemoryStore implements EnrollmentStore {
       idempotency: this.idempotency,
       progress: this.progress,
       identities: this.identities,
+      roles: this.roles,
     });
     try {
       return await fn(this.tx());
@@ -60,6 +63,7 @@ export class InMemoryStore implements EnrollmentStore {
       this.idempotency = snapshot.idempotency;
       this.progress = snapshot.progress;
       this.identities = snapshot.identities;
+      this.roles = snapshot.roles;
       throw error;
     }
   }
@@ -139,6 +143,8 @@ export class InMemoryStore implements EnrollmentStore {
         this.identities.set(id, userId);
         return { userId, created: true };
       },
+
+      getRoles: async (userId) => this.roles.get(userId) ?? [],
     };
   }
 }

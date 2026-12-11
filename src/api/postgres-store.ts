@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { EnrollmentState, UserId } from '../contracts/enrollment';
+import type { Role } from '../contracts/roles';
 import type {
   CohortRecord,
   EnrollmentRecord,
@@ -135,6 +136,16 @@ export class PostgresStore implements EnrollmentStore {
           [provider, subject, userId, email],
         );
         return { userId, created: true };
+      },
+
+      getRoles: async (userId) => {
+        const result = await client.query<{ role: Role }>(
+          `SELECT role FROM user_roles
+            WHERE user_id = $1 AND revoked_at IS NULL
+            ORDER BY granted_at DESC`,
+          [userId],
+        );
+        return result.rows.map((row) => row.role);
       },
 
       lockCohort: async (cohortId) => {

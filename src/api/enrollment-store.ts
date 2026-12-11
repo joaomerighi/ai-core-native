@@ -1,4 +1,5 @@
 import type { EnrollmentState, UserId } from '../contracts/enrollment';
+import type { Role } from '../contracts/roles';
 
 export interface EnrollmentRecord {
   id: string;
@@ -86,6 +87,7 @@ export interface EnrollmentTx {
     subject: string;
     email: string | null;
   }): Promise<ProvisionedUser>;
+  getRoles(userId: UserId): Promise<Role[]>;
 }
 
 export interface EnrollmentStore {

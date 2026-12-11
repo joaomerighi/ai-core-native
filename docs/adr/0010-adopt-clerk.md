@@ -33,6 +33,14 @@ ADR-0002 chose Auth.js as the OIDC provider. The project now uses Clerk, selecte
 **Neutral**
 - The `users.email` copy is now nullable; Clerk owns the authoritative email.
 
+## JIT Provisioning Policy (approved 2026-12-10)
+
+- The first Clerk login provisions a user with **no privileged role** (effective `student`).
+- Roles live in `user_roles` (migration `0009`); the highest active role applies.
+- Role grants are explicit, audited (`audit_log`) and revocable; one active role per user.
+- Guardrails: Clerk email verification and bot protection, API rate limiting, and an AI cost cap per account.
+- `npm run roles:grant -- --role <role> --email <email>` bootstraps the first admin.
+
 ## Alternatives Considered
 
 - **Auth.js (ADR-0002):** open source and self-hosted, but more setup and operations for the same outcome.

@@ -21,7 +21,8 @@
     "design:og": "node scripts/render-og.mjs",
     "design:tokens": "node scripts/build-css-tokens.mjs",
     "design": "npm run design:tokens && npm run design:og",
-    "a2a:manifest": "tsx scripts/build-agent-card.ts"
+    "a2a:manifest": "tsx scripts/build-agent-card.ts",
+    "roles:grant": "tsx scripts/grant-role.ts"
   },
   "dependencies": {
     "@clerk/hono": "^1.0.4",
