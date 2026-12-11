@@ -7,7 +7,8 @@ const ConfigSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8080),
   AUTH_MODE: z.enum(['dev', 'jwks', 'clerk']).default('dev'),
   JWKS_URL: z.string().url().optional(),
-  CLERK_SECRET_KEY: z.string().min(1).optional(),
+  CLERK_SECRET_KEY: z.string().trim().min(1).optional(),
+  CLERK_PUBLISHABLE_KEY: z.string().trim().min(1).optional(),
   RATE_LIMIT_WRITES: z.coerce.number().int().positive().default(30),
   RATE_LIMIT_READS: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
@@ -39,6 +40,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (config.AUTH_MODE === 'clerk' && !config.CLERK_SECRET_KEY) {
     throw new Error('CLERK_SECRET_KEY is required when AUTH_MODE=clerk');
+  }
+  if (config.AUTH_MODE === 'clerk' && !config.CLERK_PUBLISHABLE_KEY) {
+    throw new Error('CLERK_PUBLISHABLE_KEY is required when AUTH_MODE=clerk');
   }
   return config;
 }

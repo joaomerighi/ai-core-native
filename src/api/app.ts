@@ -31,6 +31,7 @@ import { newId } from './ids';
 import { rateLimitMiddleware } from './rate-limit';
 import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
+import { securityHeaders } from './security-headers';
 import { timeoutMiddleware } from './timeout';
 
 export interface AppDependencies {
@@ -50,6 +51,8 @@ export function createApp({ store, config }: AppDependencies) {
       await next();
     }),
   );
+
+  app.use('*', securityHeaders());
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
 
@@ -74,7 +77,15 @@ export function createApp({ store, config }: AppDependencies) {
   if (config.AUTH_MODE === 'clerk') {
     if (!config.CLERK_SECRET_KEY)
       throw new Error('CLERK_SECRET_KEY is required');
-    app.use('/v1/*', clerkMiddleware({ secretKey: config.CLERK_SECRET_KEY }));
+    if (!config.CLERK_PUBLISHABLE_KEY)
+      throw new Error('CLERK_PUBLISHABLE_KEY is required');
+    app.use(
+      '/v1/*',
+      clerkMiddleware({
+        secretKey: config.CLERK_SECRET_KEY,
+        publishableKey: config.CLERK_PUBLISHABLE_KEY,
+      }),
+    );
     app.use('/v1/*', clerkUserMiddleware(store));
   } else {
     app.use('/v1/*', authMiddleware(config));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
-import { toScopes } from '../src/api/auth';
+import { clerkScopes, FIRST_PARTY_SCOPES, toScopes } from '../src/api/auth';
 import { loadConfig } from '../src/api/config';
 import { InMemoryStore } from '../src/api/in-memory-store';
 import type { UserId } from '../src/contracts/enrollment';
@@ -324,6 +324,29 @@ describe('enrollment API', () => {
     expect(denied.status).toBe(403);
   });
 
+  it('only defaults Clerk scopes when both claims are absent', () => {
+    expect(clerkScopes({})).toEqual(FIRST_PARTY_SCOPES);
+    expect(clerkScopes(undefined)).toEqual([]);
+    for (const scope of [
+      null,
+      '',
+      [],
+      'openid',
+      1,
+      [['course:read']],
+      ['course:read', false],
+      ['course:read', ''],
+    ]) {
+      expect(clerkScopes({ scope })).toEqual([]);
+      expect(clerkScopes({ scp: scope })).toEqual([]);
+    }
+    expect(clerkScopes({ scope: '', scp: 'course:read' })).toEqual([]);
+    expect(clerkScopes({ scp: ['course:read'] })).toEqual(['course:read']);
+    expect(clerkScopes({ scope: 'openid course:read' })).toEqual([
+      'course:read',
+    ]);
+  });
+
   it('fails closed for delegated scopes with no recognized value', () => {
     expect(toScopes(['openid', 'profile'], [])).toEqual([]);
     expect(toScopes(['course:read'], [])).toEqual(['course:read']);
@@ -635,5 +658,26 @@ describe('enrollment API', () => {
       }),
     });
     expect(res.status).toBe(201);
+  });
+
+  it.each([
+    ['/healthz', 'GET', 200],
+    ['/v1/enrollments', 'POST', 401],
+    ['/missing', 'GET', 404],
+  ] as const)('sets security headers on %s', async (path, method, status) => {
+    const { app } = setup();
+    const res = await app.request(path, { method });
+    expect(res.status).toBe(status);
+    expect(res.headers.get('permissions-policy')).toBe(
+      'camera=(), microphone=(), geolocation=()',
+    );
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('content-security-policy')).toContain(
+      "frame-ancestors 'none'",
+    );
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
   });
 });

@@ -49,6 +49,28 @@ export const toScopes = (
   return filtered.length > 0 ? filtered : [...fallback];
 };
 
+export function clerkScopes(
+  claims: Record<string, unknown> | undefined,
+): Scope[] {
+  if (!claims) return [];
+  const scope = Object.hasOwn(claims, 'scope');
+  const scp = Object.hasOwn(claims, 'scp');
+  if (!scope && !scp) return [...FIRST_PARTY_SCOPES];
+  if (scope && scp) return [];
+  const raw = scope ? claims['scope'] : claims['scp'];
+  return explicitScopes(raw);
+}
+
+function explicitScopes(raw: unknown): Scope[] {
+  const values = typeof raw === 'string' ? raw.split(' ') : raw;
+  if (
+    !Array.isArray(values) ||
+    !values.every((s) => typeof s === 'string' && /^\S+$/.test(s))
+  )
+    return [];
+  return toScopes(values, []);
+}
+
 /**
  * v1 auth. `dev` mode accepts `dev:<user id>[:role]` for local tests.
  * `jwks` mode verifies a bearer JWT and currently maps every subject to `student`
@@ -97,14 +119,7 @@ export function authMiddleware(config: Config) {
       sub = payload.sub;
       const raw = payload['scope'] ?? payload['scp'];
       // Delegated tokens fail closed when the scope claim is absent or unknown.
-      scopes = toScopes(
-        Array.isArray(raw)
-          ? raw.map(String)
-          : typeof raw === 'string'
-            ? raw.split(' ')
-            : [],
-        [],
-      );
+      scopes = explicitScopes(raw);
     } catch {
       throw new ApiError('UNAUTHENTICATED', 'Invalid or expired token.');
     }
@@ -144,16 +159,7 @@ export function clerkUserMiddleware(store: EnrollmentStore) {
         email,
       });
       const roles = await tx.getRoles(provisioned.userId);
-      const raw = claims?.['scope'] ?? claims?.['scp'];
-      // A Clerk session without a scope claim is first-party.
-      const scopes = toScopes(
-        Array.isArray(raw)
-          ? raw.map(String)
-          : typeof raw === 'string'
-            ? raw.split(' ')
-            : [],
-        FIRST_PARTY_SCOPES,
-      );
+      const scopes = clerkScopes(claims);
       return { userId: provisioned.userId, role: highestRole(roles), scopes };
     });
 
