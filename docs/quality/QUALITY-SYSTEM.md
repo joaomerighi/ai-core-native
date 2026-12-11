@@ -110,6 +110,12 @@ Every gate row must contain:
 
 Inspectors can be wrong. Adjudication is mandatory and must be written down.
 
+### Waivers
+
+A gate can be waived only by the owner, in writing, with a reason, a target phase and a
+re-entry condition. A waived gate stays **PARTIAL**; it is never marked PASS. Every waiver is
+listed in the phase audit and reviewed at the next phase exit.
+
 ## 9. Anti-Patterns (forbidden)
 
 - Marking "Verified" without a committed artifact.

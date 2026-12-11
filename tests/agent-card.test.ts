@@ -81,7 +81,8 @@ describe('agent card', () => {
     expect([...advertised].sort()).toEqual([...AGENT_SCOPES].sort());
 
     const flowScopes = Object.keys(
-      AGENT_CARD.securitySchemes.oauth2?.flows.authorizationCode.scopes ?? {},
+      AGENT_CARD.securitySchemes['oauth2']?.flows.authorizationCode.scopes ??
+        {},
     );
     expect(flowScopes.sort()).toEqual([...AGENT_SCOPES].sort());
   });

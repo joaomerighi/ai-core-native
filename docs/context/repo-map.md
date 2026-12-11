@@ -11,6 +11,7 @@ how the pieces connect.
 formacao-ai-native/
 ├── AGENTS.md
 ├── README.md
+├── Dockerfile / .dockerignore
 ├── LICENSE / NOTICE
 ├── package.json / package-lock.json
 ├── tsconfig.json / tsconfig.build.json
@@ -26,6 +27,8 @@ formacao-ai-native/
 │   ├── examples/{expand-contract,rag}/
 │   └── verify.sh
 ├── docs/
+│   ├── build/          # phase 05 documents
+│   ├── deploy/         # deploy guide
 │   ├── discovery/
 │   │   ├── 01.1-problem-pain-jtbd.md
 │   │   ├── 01.2-feasibility-regulatory-risk.md
@@ -47,6 +50,7 @@ formacao-ai-native/
 │   ├── design/         # design system, tokens guide and assets
 │   └── legal/          # Terms, Privacy, Trademark drafts
 ├── src/
+│   ├── api/            # Hono API, services and stores
 │   ├── contracts/{enrollment,events}.ts
 │   ├── contracts/generated/api.d.ts   # generated from OpenAPI
 │   ├── a2a/agent-card.ts

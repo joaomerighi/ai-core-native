@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -87,7 +88,7 @@ test('destructive delete requires typed confirmation', async ({ page }) => {
 test('an expired confirmation fails closed', async ({ page }) => {
   await page.getByRole('button', { name: /enroll in this cohort/i }).click();
   await page.locator('#enroll-dialog').evaluate((el) => {
-    (el as HTMLElement).dataset.expiresAt = '0';
+    (el as HTMLElement).dataset['expiresAt'] = '0';
   });
   await page
     .locator('#enroll-dialog')

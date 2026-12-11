@@ -1,0 +1,131 @@
+import type { UserId } from '../contracts/enrollment';
+import type {
+  CohortRecord,
+  EnrollmentRecord,
+  EnrollmentStore,
+  EnrollmentTx,
+  ProgressSnapshot,
+} from './enrollment-store';
+
+interface IdempotencyRecord {
+  requestHash: string;
+  status: number;
+  body: unknown;
+}
+
+const EMPTY_PROGRESS: ProgressSnapshot = {
+  mandatoryGates: 0,
+  approvedGates: 0,
+  byTier: [
+    { tier: 1, approved: 0, total: 0 },
+    { tier: 2, approved: 0, total: 0 },
+    { tier: 3, approved: 0, total: 0 },
+  ],
+  missions: [],
+  updatedAt: '1970-01-01T00:00:00.000Z',
+};
+
+/**
+ * Test double for `EnrollmentStore`.
+ * Not for production: it serializes transactions and keeps everything in memory.
+ */
+export class InMemoryStore implements EnrollmentStore {
+  cohorts = new Map<string, CohortRecord>();
+  access = new Set<string>();
+  enrollments = new Map<string, EnrollmentRecord>();
+  idempotency = new Map<string, IdempotencyRecord>();
+  progress = new Map<string, ProgressSnapshot>();
+
+  private key(key: string, studentId: UserId): string {
+    return `${key}:${studentId}`;
+  }
+
+  async withTransaction<T>(fn: (tx: EnrollmentTx) => Promise<T>): Promise<T> {
+    const snapshot = structuredClone({
+      cohorts: this.cohorts,
+      access: this.access,
+      enrollments: this.enrollments,
+      idempotency: this.idempotency,
+      progress: this.progress,
+    });
+    try {
+      return await fn(this.tx());
+    } catch (error) {
+      this.cohorts = snapshot.cohorts;
+      this.access = snapshot.access;
+      this.enrollments = snapshot.enrollments;
+      this.idempotency = snapshot.idempotency;
+      this.progress = snapshot.progress;
+      throw error;
+    }
+  }
+
+  private tx(): EnrollmentTx {
+    return {
+      claimIdempotency: async (key, studentId, requestHash) => {
+        const id = this.key(key, studentId);
+        const existing = this.idempotency.get(id);
+        if (!existing) {
+          this.idempotency.set(id, { requestHash, status: 0, body: null });
+          return { kind: 'claimed' };
+        }
+        if (existing.requestHash !== requestHash) return { kind: 'reused' };
+        if (existing.status === 0) return { kind: 'in_progress' };
+        return { kind: 'replay', status: existing.status, body: existing.body };
+      },
+
+      completeIdempotency: async (key, studentId, status, body) => {
+        const id = this.key(key, studentId);
+        const existing = this.idempotency.get(id);
+        if (!existing)
+          throw new Error(`Idempotency key was not claimed: ${id}`);
+        this.idempotency.set(id, { ...existing, status, body });
+      },
+
+      hasAccess: async (studentId, courseId) =>
+        this.access.has(`${studentId}:${courseId}`),
+
+      lockCohort: async (cohortId) => this.cohorts.get(cohortId) ?? null,
+
+      countActiveEnrollments: async (cohortId) =>
+        [...this.enrollments.values()].filter(
+          (enrollment) =>
+            enrollment.cohortId === cohortId &&
+            (enrollment.state === 'Active' ||
+              enrollment.state === 'AwaitingCertification'),
+        ).length,
+
+      findActiveEnrollment: async (studentId, cohortId) =>
+        [...this.enrollments.values()].find(
+          (enrollment) =>
+            enrollment.studentId === studentId &&
+            enrollment.cohortId === cohortId &&
+            (enrollment.state === 'Active' ||
+              enrollment.state === 'AwaitingCertification'),
+        ) ?? null,
+
+      insertEnrollment: async (input) => {
+        const record: EnrollmentRecord = {
+          id: input.id,
+          studentId: input.studentId,
+          cohortId: input.cohortId,
+          contentVersionId: input.contentVersionId,
+          state: 'Active',
+          startedAt: input.startedAt,
+        };
+        this.enrollments.set(record.id, record);
+        return record;
+      },
+
+      findEnrollment: async (enrollmentId, studentId) => {
+        const record = this.enrollments.get(enrollmentId) ?? null;
+        if (!record) return null;
+        if (studentId && record.studentId !== studentId) return null;
+        return record;
+      },
+
+      readProgress: async (enrollmentId) =>
+        structuredClone(this.progress.get(enrollmentId) ?? EMPTY_PROGRESS),
+    };
+  }
+}

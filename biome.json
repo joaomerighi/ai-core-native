@@ -23,7 +23,8 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "complexity": { "useLiteralKeys": "off" }
     }
   },
   "javascript": {

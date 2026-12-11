@@ -116,7 +116,7 @@ describe('enrollment prototype', () => {
     ) as HTMLDialogElement;
 
     await user.click(trigger);
-    dialog.dataset.expiresAt = '0';
+    dialog.dataset['expiresAt'] = '0';
     await user.click(within(dialog).getByRole('button', { name: 'Enroll' }));
 
     expect(document.getElementById('enroll-status')?.textContent).toMatch(
@@ -266,7 +266,7 @@ describe('enrollment prototype', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     await user.click(toggle);
 
-    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset['theme']).toBe('light');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(toggle.textContent).toMatch(/dark theme/i);
   });
@@ -317,7 +317,7 @@ describe('enrollment prototype', () => {
     ) as HTMLDialogElement;
 
     await user.click(trigger);
-    delete dialog.dataset.expiresAt;
+    delete dialog.dataset['expiresAt'];
     await user.click(within(dialog).getByRole('button', { name: 'Enroll' }));
 
     expect(document.getElementById('enroll-status')?.textContent).toMatch(
@@ -338,7 +338,7 @@ describe('enrollment prototype', () => {
     ) as HTMLDialogElement;
     const input = document.getElementById('delete-confirm') as HTMLInputElement;
     await user.type(input, 'delete draft');
-    dialog.dataset.expiresAt = '0';
+    dialog.dataset['expiresAt'] = '0';
     await user.click(
       within(dialog).getByRole('button', { name: /^delete draft$/i }),
     );

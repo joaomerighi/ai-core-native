@@ -135,6 +135,14 @@ export const ErrorResponse = z
   })
   .strict();
 
+export type UserId = z.infer<typeof UserId>;
+export type CohortId = z.infer<typeof CohortId>;
+export type EnrollmentId = z.infer<typeof EnrollmentId>;
+export type ContentVersionId = z.infer<typeof ContentVersionId>;
+export type EnrollmentState = z.infer<typeof EnrollmentState>;
+export type GateState = z.infer<typeof GateState>;
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
 export const ERROR_STATUS: Record<z.infer<typeof ErrorCode>, number> = {
   MALFORMED_JSON: 400,
   UNAUTHENTICATED: 401,

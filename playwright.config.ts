@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     ...devices['Desktop Chrome'],
-    ...(process.env.CI ? {} : { channel: 'chrome' }),
+    ...(process.env['CI'] ? {} : { channel: 'chrome' }),
     headless: true,
     launchOptions: { args: ['--no-sandbox'] },
   },
