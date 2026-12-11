@@ -1,20 +1,22 @@
-# syntax=docker/dockerfile:1
-
-FROM node:22-alpine AS build
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
 WORKDIR /app
+
+FROM base AS build
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --ignore-scripts --no-audit && rm -rf /root/.npm
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
-RUN npm run build
-RUN npm run build:server
+RUN npm run build && npm run build:server
+RUN npm prune --omit=dev --ignore-scripts --no-audit
 
-FROM node:22-alpine AS runtime
-WORKDIR /app
+FROM base AS runtime
 ENV NODE_ENV=production
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-COPY --from=build /app/dist ./dist
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    /usr/local/bin/yarn /usr/local/bin/yarnpkg
+COPY --from=build /app/node_modules ./node_modules
+COPY package.json ./
+COPY --from=build /app/dist/server.js ./dist/server.js
 EXPOSE 8080
-USER node
+USER 1000:1000
 CMD ["node", "dist/server.js"]

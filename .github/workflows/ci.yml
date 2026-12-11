@@ -61,9 +61,28 @@ jobs:
       - run: ./db/verify.sh
       - run: ./db/api-integration.sh
       - run: ./db/rls-check.sh
+      - name: Restore synthetic backup and verify the recovered API
+        run: |
+          docker pull pgvector/pgvector@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+          bash db/dr-rehearsal.sh
 
   container:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: docker build -t core-ai-native-api:ci .
+      - name: Smoke test isolated non-root runtime
+        run: bash scripts/container-smoke.sh core-ai-native-api:ci
+      - name: Verify Trivy and scan local runtime image
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLo trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          ./trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 core-ai-native-api:ci

@@ -1,17 +1,10 @@
-node_modules
-dist
-.git
-.github
-docs
-prototypes
-e2e
-test-results
-playwright-report
-*.md
-.env*
-.neon
-coverage
-infra
-**/*.tfstate*
-**/*.tfvars*
-**/*.tfplan*
+# Only the compiler inputs belong in the build context.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+src/**/*.*
+!src/**/*.ts
+!src/design/tokens.json
