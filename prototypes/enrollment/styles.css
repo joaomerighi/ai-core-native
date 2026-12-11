@@ -10,7 +10,9 @@
 
 body {
   margin: 0;
-  font-family: var(--font-family-sans);
+  /* Prototype only: a deterministic font for visual-regression baselines.
+     The product UI keeps the design-system font (Inter). */
+  font-family: "DejaVu Sans", sans-serif;
   line-height: var(--line-height-normal);
   background: var(--color-bg-canvas);
   color: var(--color-text-primary);

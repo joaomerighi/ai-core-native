@@ -1,11 +1,17 @@
 /// <reference lib="dom" />
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { assertGuard, installGuard } from './console-guard';
 
 const URL = 'http://127.0.0.1:4173/prototypes/enrollment/index.html';
 
 test.beforeEach(async ({ page }) => {
+  installGuard(page);
   await page.goto(URL);
+});
+
+test.afterEach(async ({ page }) => {
+  assertGuard(page);
 });
 
 test('skip link is the first tab stop', async ({ page }) => {
@@ -99,6 +105,7 @@ test('an expired confirmation fails closed', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: /enroll in this cohort/i }),
   ).toBeVisible();
+  await expect(page.locator('#toast')).toBeHidden();
 });
 
 test('theme toggle changes the rendered background (dark is the default)', async ({
