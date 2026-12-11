@@ -29,6 +29,7 @@ import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 import { newId } from './ids';
 import { rateLimitMiddleware } from './rate-limit';
+import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
 import { timeoutMiddleware } from './timeout';
 
@@ -78,6 +79,9 @@ export function createApp({ store, config }: AppDependencies) {
   } else {
     app.use('/v1/*', authMiddleware(config));
   }
+
+  // Expose the authenticated user to the store so it can switch to the RLS role.
+  app.use('/v1/*', (c, next) => runWithUser(c.get('user').userId, next));
 
   app.use(
     '/v1/*',
@@ -218,6 +222,7 @@ export function createApp({ store, config }: AppDependencies) {
       const { data, requestHash } = await readBody(c, AssessEvidenceRequest);
       const result = await assessEvidence(store, {
         staffId: c.get('user').userId,
+        staffRole: c.get('user').role,
         evidenceId,
         request: data,
         idempotencyKey: key,
@@ -244,6 +249,7 @@ export function createApp({ store, config }: AppDependencies) {
       const { data, requestHash } = await readBody(c, ApproveGateRequest);
       const result = await approveGate(store, {
         staffId: c.get('user').userId,
+        staffRole: c.get('user').role,
         enrollmentId: enrollmentId.data,
         missionId,
         request: data,

@@ -15,6 +15,7 @@ import {
   type SubmitEvidenceRequest,
   SubmitEvidenceResponse,
 } from '../contracts/mutations';
+import type { Role } from '../contracts/roles';
 import { progressPercent } from '../domain/progress';
 import type { AuthUser } from './auth';
 import type { EnrollmentStore, EnrollmentTx } from './enrollment-store';
@@ -206,6 +207,28 @@ const isUniqueViolation = (error: unknown): boolean =>
 const isActiveEnrollment = (state: EnrollmentState): boolean =>
   state === 'Active' || state === 'AwaitingCertification';
 
+/** Staff may act only on assigned cohorts, and never on their own enrollment. */
+async function assertStaffCanAct(
+  tx: EnrollmentTx,
+  enrollment: { studentId: string; cohortId: string },
+  staffId: UserId,
+  role: Role,
+): Promise<void> {
+  if (enrollment.studentId === staffId) {
+    throw new ApiError(
+      'ACCESS_NOT_GRANTED',
+      'You cannot act on your own enrollment.',
+    );
+  }
+  if (role === 'admin') return;
+  if (!(await tx.isCohortInstructor(enrollment.cohortId, staffId))) {
+    throw new ApiError(
+      'ACCESS_NOT_GRANTED',
+      'You are not assigned to this cohort.',
+    );
+  }
+}
+
 /**
  * Issues the certificate when every mandatory gate is approved.
  * The enrollment row is already locked by the caller.
@@ -343,6 +366,7 @@ export async function submitEvidence(
 
 export interface AssessEvidenceInput {
   staffId: UserId;
+  staffRole: Role;
   evidenceId: string;
   request: AssessEvidenceRequest;
   idempotencyKey: string;
@@ -360,12 +384,7 @@ export async function assessEvidence(
     const enrollment = await tx.findEnrollment(evidence.enrollmentId, null);
     if (!enrollment)
       throw new ApiError('EVIDENCE_NOT_FOUND', 'Evidence not found.');
-    if (enrollment.studentId === input.staffId) {
-      throw new ApiError(
-        'ACCESS_NOT_GRANTED',
-        'You cannot assess your own evidence.',
-      );
-    }
+    await assertStaffCanAct(tx, enrollment, input.staffId, input.staffRole);
 
     const replay = await claimOrReplay(
       tx,
@@ -386,8 +405,7 @@ export async function assessEvidence(
         missionId: evidence.missionId,
         verdict: input.request.verdict,
         assessorType: input.request.assessorType,
-        assessorId:
-          input.request.assessorType === 'human' ? input.staffId : null,
+        assessorId: input.staffId,
         rubricVersion: input.request.rubricVersion,
         rationale: input.request.rationale,
       });
@@ -420,6 +438,7 @@ export async function assessEvidence(
 
 export interface ApproveGateInput {
   staffId: UserId;
+  staffRole: Role;
   enrollmentId: string;
   missionId: string;
   request: ApproveGateRequest;
@@ -435,12 +454,7 @@ export async function approveGate(
     const enrollment = await tx.lockEnrollment(input.enrollmentId);
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
-    if (enrollment.studentId === input.staffId) {
-      throw new ApiError(
-        'ACCESS_NOT_GRANTED',
-        'You cannot approve a gate in your own enrollment.',
-      );
-    }
+    await assertStaffCanAct(tx, enrollment, input.staffId, input.staffRole);
 
     const replay = await claimOrReplay(
       tx,
@@ -544,11 +558,19 @@ export async function issueCertificate(
     const enrollment = await tx.lockEnrollment(input.enrollmentId);
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
-    if (
-      input.callerRole === 'student' &&
-      enrollment.studentId !== input.callerId
-    ) {
+    const isOwner = enrollment.studentId === input.callerId;
+    if (!isOwner && input.callerRole === 'student') {
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    }
+    if (
+      !isOwner &&
+      input.callerRole !== 'admin' &&
+      !(await tx.isCohortInstructor(enrollment.cohortId, input.callerId))
+    ) {
+      throw new ApiError(
+        'ACCESS_NOT_GRANTED',
+        'You are not assigned to this cohort.',
+      );
     }
     if (enrollment.state === 'Cancelled' || enrollment.state === 'Expired') {
       throw new ApiError('ENROLLMENT_NOT_ACTIVE', 'Enrollment is not active.');

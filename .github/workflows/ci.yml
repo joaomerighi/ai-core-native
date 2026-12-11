@@ -60,6 +60,7 @@ jobs:
       - run: npm ci
       - run: ./db/verify.sh
       - run: ./db/api-integration.sh
+      - run: ./db/rls-check.sh
 
   container:
     runs-on: ubuntu-latest

@@ -1,0 +1,52 @@
+import { Pool } from 'pg';
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : undefined;
+};
+
+const cohortId = flag('--cohort');
+const userId = flag('--user');
+const grantedBy = flag('--by') ?? 'system';
+
+if (!cohortId || !userId) {
+  console.error(
+    'Usage: npm run cohort:instructor -- --cohort <coh_...> --user <usr_...> [--by <actor>]',
+  );
+  process.exit(1);
+}
+
+const connectionString = process.env['DATABASE_URL'];
+if (!connectionString) throw new Error('DATABASE_URL is required');
+
+const pool = new Pool({ connectionString });
+const client = await pool.connect();
+try {
+  await client.query('BEGIN');
+  await client.query(
+    `INSERT INTO cohort_instructors (cohort_id, user_id, granted_by)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (cohort_id, user_id) DO NOTHING`,
+    [cohortId, userId, grantedBy],
+  );
+  await client.query(
+    `INSERT INTO audit_log (actor_type, actor_id, action, resource_type, resource_id, metadata)
+     VALUES ($3, $2, 'cohort.instructor_assigned', 'Cohort', $1,
+             jsonb_build_object('userId', $4::text))`,
+    [
+      cohortId,
+      grantedBy,
+      grantedBy.startsWith('usr_') ? 'user' : 'system',
+      userId,
+    ],
+  );
+  await client.query('COMMIT');
+  console.log(`Assigned ${userId} to cohort ${cohortId}`);
+} catch (error) {
+  await client.query('ROLLBACK');
+  throw error;
+} finally {
+  client.release();
+  await pool.end();
+}

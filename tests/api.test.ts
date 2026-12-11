@@ -8,6 +8,7 @@ import type { UserId } from '../src/contracts/enrollment';
 const STUDENT = 'usr_01JABCDEFGHJKMNPQRSTVWXYZ1';
 const OTHER = 'usr_01JABCDEFGHJKMNPQRSTVWXYZ2';
 const INSTRUCTOR = 'usr_01JABCDEFGHJKMNPQRSTVWXYZ3';
+const ADMIN = 'usr_01JABCDEFGHJKMNPQRSTVWXYZ5';
 const NO_ACCESS = 'usr_01JABCDEFGHJKMNPQRSTVWXYZ9';
 const COURSE = 'crs_01JABCDEFGHJKMNPQRSTVWXYZ7';
 const COHORT = 'coh_01JABCDEFGHJKMNPQRSTVWXYZ0';
@@ -28,6 +29,7 @@ function setup(overrides: Record<string, string> = {}) {
   });
   store.access.add(`${STUDENT}:${COURSE}`);
   store.access.add(`${OTHER}:${COURSE}`);
+  store.cohortInstructors.add(`${COHORT}:${INSTRUCTOR}`);
   const app = createApp({
     store,
     config: loadConfig({ AUTH_MODE: 'dev', ...overrides } as NodeJS.ProcessEnv),
@@ -401,7 +403,7 @@ describe('enrollment API', () => {
       },
       body: JSON.stringify({
         verdict,
-        assessorType: 'automated',
+        assessorType: 'human',
         rubricVersion: 'v1',
         rationale: 'The evidence is complete and verifiable.',
       }),
@@ -452,7 +454,7 @@ describe('enrollment API', () => {
         },
         body: JSON.stringify({
           verdict: 'Approved',
-          assessorType: 'automated',
+          assessorType: 'human',
           rubricVersion: 'v1',
           rationale: 'The evidence is complete and verifiable.',
         }),
@@ -605,5 +607,33 @@ describe('enrollment API', () => {
       },
     );
     expect(res.status).toBe(403);
+  });
+
+  it('denies staff who are not assigned to the cohort', async () => {
+    const { app, store } = setupMutations();
+    store.cohortInstructors.clear();
+    const evidence = await (await postEvidence(app)).json();
+    expect((await postAssessment(app, evidence.id)).status).toBe(403);
+  });
+
+  it('lets an admin bypass cohort assignment', async () => {
+    const { app } = setupMutations();
+    const evidence = await (await postEvidence(app)).json();
+
+    const res = await app.request(`/v1/evidence/${evidence.id}/assessments`, {
+      method: 'POST',
+      headers: {
+        ...auth(ADMIN, 'admin'),
+        'content-type': 'application/json',
+        'idempotency-key': 'admin-assess-1',
+      },
+      body: JSON.stringify({
+        verdict: 'Approved',
+        assessorType: 'human',
+        rubricVersion: 'v1',
+        rationale: 'The evidence is complete and verifiable.',
+      }),
+    });
+    expect(res.status).toBe(201);
   });
 });

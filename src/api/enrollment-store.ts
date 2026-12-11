@@ -121,6 +121,7 @@ export interface EnrollmentTx {
     email: string | null;
   }): Promise<ProvisionedUser>;
   getRoles(userId: UserId): Promise<Role[]>;
+  isCohortInstructor(cohortId: string, userId: UserId): Promise<boolean>;
   recordEnrollmentActivated(enrollment: EnrollmentRecord): Promise<void>;
   publishPendingEvents(limit: number): Promise<string[]>;
 

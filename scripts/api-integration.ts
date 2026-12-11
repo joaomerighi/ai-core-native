@@ -42,6 +42,10 @@ const createCohort = async (capacity: number): Promise<string> => {
      VALUES ($1, $2, $3, 'self_paced', $4, now() - interval '1 day', now() + interval '1 day')`,
     [id, course, version, capacity],
   );
+  await pool.query(
+    'INSERT INTO cohort_instructors (cohort_id, user_id, granted_by) VALUES ($1, $2, $3)',
+    [id, third, 'system'],
+  );
   return id;
 };
 
@@ -356,7 +360,7 @@ try {
       },
       body: JSON.stringify({
         verdict: 'Approved',
-        assessorType: 'automated',
+        assessorType: 'human',
         rubricVersion: 'v1',
         rationale: 'Integration assessment with enough characters.',
       }),

@@ -44,6 +44,7 @@ export class InMemoryStore implements EnrollmentStore {
   progress = new Map<string, ProgressSnapshot>();
   identities = new Map<string, UserId>();
   roles = new Map<string, Role[]>();
+  cohortInstructors = new Set<string>();
   missions = new Map<string, Array<{ id: string; mandatory: boolean }>>();
   evidence = new Map<string, EvidenceRecord>();
   assessments = new Map<string, AssessmentRecord>();
@@ -70,6 +71,7 @@ export class InMemoryStore implements EnrollmentStore {
       progress: this.progress,
       identities: this.identities,
       roles: this.roles,
+      cohortInstructors: this.cohortInstructors,
       missions: this.missions,
       evidence: this.evidence,
       assessments: this.assessments,
@@ -88,6 +90,7 @@ export class InMemoryStore implements EnrollmentStore {
       this.progress = snapshot.progress;
       this.identities = snapshot.identities;
       this.roles = snapshot.roles;
+      this.cohortInstructors = snapshot.cohortInstructors;
       this.missions = snapshot.missions;
       this.evidence = snapshot.evidence;
       this.assessments = snapshot.assessments;
@@ -183,6 +186,9 @@ export class InMemoryStore implements EnrollmentStore {
       },
 
       getRoles: async (userId) => this.roles.get(userId) ?? [],
+
+      isCohortInstructor: async (cohortId, userId) =>
+        this.cohortInstructors.has(`${cohortId}:${userId}`),
 
       recordEnrollmentActivated: async (enrollment) => {
         this.events.push({

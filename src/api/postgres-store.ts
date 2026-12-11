@@ -10,6 +10,7 @@ import type {
   ProgressSnapshot,
 } from './enrollment-store';
 import { newId } from './ids';
+import { currentUserId } from './request-context';
 
 interface EnrollmentRow {
   id: string;
@@ -64,6 +65,16 @@ export class PostgresStore implements EnrollmentStore {
 
     try {
       await client.query('BEGIN');
+
+      // Under a request context, run as the least-privilege role so RLS applies.
+      const userId = currentUserId();
+      if (userId) {
+        await client.query('SET LOCAL ROLE app_runtime');
+        await client.query("SELECT set_config('app.user_id', $1, true)", [
+          userId,
+        ]);
+      }
+
       const result = await fn(this.tx(client));
       await client.query('COMMIT');
       return result;
@@ -190,6 +201,14 @@ export class PostgresStore implements EnrollmentStore {
           [userId],
         );
         return result.rows.map((row) => row.role);
+      },
+
+      isCohortInstructor: async (cohortId, userId) => {
+        const result = await client.query(
+          'SELECT 1 FROM cohort_instructors WHERE cohort_id = $1 AND user_id = $2',
+          [cohortId, userId],
+        );
+        return (result.rowCount ?? 0) > 0;
       },
 
       lockEnrollment: async (enrollmentId) => {
@@ -558,9 +577,9 @@ export class PostgresStore implements EnrollmentStore {
       },
 
       countActiveEnrollments: async (cohortId) => {
+        // SECURITY DEFINER: the count must not be filtered by RLS.
         const result = await client.query<{ count: number }>(
-          `SELECT count(*)::int AS count FROM enrollments
-            WHERE cohort_id = $1 AND state IN ('Active', 'AwaitingCertification')`,
+          'SELECT cohort_active_count($1) AS count',
           [cohortId],
         );
         return result.rows[0]?.count ?? 0;

@@ -20,7 +20,7 @@ formacao-ai-native/
 ├── .github/workflows/ci.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
-│   ├── migrations/0001..0013 + README.md
+│   ├── migrations/0001..0021 + README.md
 │   ├── seeds/dev.sql
 │   ├── queries/critical.sql
 │   ├── tests/invariants.sql

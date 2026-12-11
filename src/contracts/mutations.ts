@@ -39,7 +39,7 @@ export type SubmitEvidenceResponse = z.infer<typeof SubmitEvidenceResponse>;
 export const AssessEvidenceRequest = z
   .object({
     verdict: z.enum(['Approved', 'Rejected']),
-    assessorType: z.enum(['human', 'automated']),
+    assessorType: z.literal('human'),
     rubricVersion: z.string().min(1).max(50),
     rationale: z.string().min(20).max(2000),
   })
@@ -51,7 +51,7 @@ export const AssessEvidenceResponse = z
     id: PrefixedId('asm'),
     evidenceId: PrefixedId('evd'),
     verdict: z.enum(['Approved', 'Rejected']),
-    assessorType: z.enum(['human', 'automated']),
+    assessorType: z.literal('human'),
     createdAt: z.string().datetime(),
   })
   .strict();
