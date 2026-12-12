@@ -19,7 +19,8 @@
 | 11 | Registrar lock for the domain | N/A NOW | No domain yet. Do it at purchase. |
 | 12 | Secret scanning in the repo | PARTIAL | Local secretlint runs in CI and pre-commit. GitHub secret scanning is disabled and needs GitHub Advanced Security on a private repo. |
 | 13 | Protect the main branch | ACCEPTED RISK | GitHub returned 403: branch protection/rulesets need GitHub Pro or a public repository (currently private). Decide: upgrade, go public, or accept the risk with review discipline. |
-| 14 | Alerts for outdated packages | DONE | Vulnerability alerts and automated security fixes enabled on 2026-12-12; `.github/dependabot.yml` covers npm, Actions and Docker; `npm audit` runs in CI. || 15 | Each teammate their own login | POLICY | No teammates yet. Rule recorded in `credentials-inventory.md`. |
+| 14 | Alerts for outdated packages | DONE | Vulnerability alerts and automated security fixes enabled on 2026-12-12; `.github/dependabot.yml` covers npm, Actions and Docker; `npm audit` runs in CI. |
+| 15 | Each teammate their own login | POLICY | No teammates yet. Rule recorded in `credentials-inventory.md`. |
 | 16 | Remove access the day someone leaves | POLICY | Offboarding steps recorded in `credentials-inventory.md`. |
 | 17 | Alert when signups spike | PENDING | Needs production monitoring (Phase 10, GCP). Add a sign-up metric and threshold alert. |
 | 18 | One list of every key | DONE | `docs/security/credentials-inventory.md` (no values). |

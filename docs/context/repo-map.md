@@ -17,7 +17,7 @@ formacao-ai-native/
 ├── package.json / package-lock.json
 ├── tsconfig.json / tsconfig.build.json
 ├── biome.json
-├── .github/workflows/ci.yml / iac.yml / preview.yml
+├── .github/workflows/ci.yml / iac.yml / preview.yml / release.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
 │   ├── migrations/0001..0023 + README.md
@@ -42,7 +42,7 @@ formacao-ai-native/
 │   │   ├── 02.1-executable-spec.md
 │   │   ├── 02.2-contracts-and-schemas.md
 │   │   └── openapi.yaml
-│   ├── architecture/   # 03.1 .. 03.5
+│   ├── architecture/   # 03.x, 08.x, 09.x, 10.x
 │   ├── adr/            # 0001 .. 0010
 │   ├── audit/          # consolidated audits
 │   ├── verification/   # phase 06 documents
@@ -61,7 +61,8 @@ formacao-ai-native/
 │   ├── mcp/tools.ts
 │   └── index.ts
 ├── e2e/
-│   └── prototype.spec.ts
+│   ├── prototype.spec.ts
+│   └── journeys.spec.ts
 ├── evals/             # AI eval harness (types, scorers, runner, dataset)
 ├── perf/              # load/chaos scripts, k6 artifact and baselines
 ├── infra/              # Terraform: bootstrap, optional release and edge
@@ -77,15 +78,10 @@ formacao-ai-native/
 │   ├── pre-commit.sh
 │   ├── rls-check.ts
 │   ├── container-smoke.sh
+│   ├── rollback.sh
+│   ├── changelog.ts
 │   └── render-og.mjs
-└── tests/
-    ├── progress.test.ts
-    ├── events.test.ts
-    ├── mcp-tools.test.ts
-    ├── contracts.test.ts
-    ├── design-tokens.test.ts
-    ├── prototype.test.ts
-    └── agent-card.test.ts
+└── tests/             # 20+ Vitest suites (API, auth, RLS, contracts, properties, ...)
 ```
 
 ## Planned Structure (modular monolith)
