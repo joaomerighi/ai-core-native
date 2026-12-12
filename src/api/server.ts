@@ -1,4 +1,3 @@
-// biome-ignore-all assist/source/organizeImports: telemetry must initialize before the instrumented libraries
 import { serve } from '@hono/node-server';
 import { Pool } from 'pg';
 import { createApp } from './app';
@@ -46,11 +45,21 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 });
 
 const shutdown = () => {
+  // Bound the drain: Cloud Run terminates the instance after its grace period.
+  const force = setTimeout(() => process.exit(1), 15_000);
+  force.unref();
   server.close(() => {
-    void pool.end().then(() => {
-      // The preloaded telemetry flushes on the same signal; let it finish.
-      process.exitCode = 0;
-    });
+    pool.end().then(
+      () => {
+        // The preloaded telemetry flushes on the same signal; let it finish.
+        process.exitCode = 0;
+        clearTimeout(force);
+      },
+      () => {
+        process.exitCode = 1;
+        clearTimeout(force);
+      },
+    );
   });
 };
 

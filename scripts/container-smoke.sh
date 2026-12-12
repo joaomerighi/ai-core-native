@@ -28,7 +28,10 @@ if rejection=$(timeout 15 docker run --rm "${args[@]}" \
   echo 'Owner login was not rejected' >&2
   exit 1
 fi
-grep -q 'Database runtime preflight failed' <<<"$rejection"
+grep -q 'Database runtime preflight failed' <<<"$rejection" || {
+  echo "Unexpected startup output: $rejection" >&2
+  exit 1
+}
 id=$(docker create "${args[@]}" -e DATABASE_URL=postgres://core_api@127.0.0.1/course "$image")
 docker start "$id" >/dev/null
 

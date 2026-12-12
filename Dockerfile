@@ -17,6 +17,7 @@ RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* \
 COPY --from=build /app/node_modules ./node_modules
 COPY package.json ./
 COPY --from=build /app/dist/server.js ./dist/server.js
+COPY --from=build /app/dist/telemetry.js ./dist/telemetry.js
 EXPOSE 8080
 USER 1000:1000
 CMD ["node", "--import", "./dist/telemetry.js", "dist/server.js"]

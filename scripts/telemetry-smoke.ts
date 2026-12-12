@@ -41,8 +41,15 @@ const child = spawn(
 
 try {
   let ready = false;
+  let exited = false;
+  child.once('exit', () => {
+    exited = true;
+  });
   for (let attempt = 0; attempt < 100 && !ready; attempt += 1) {
+    if (exited) throw new Error('server exited before becoming ready');
     try {
+      // Loopback-only test server; no data leaves the host.
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
       ready = (await fetch(`http://127.0.0.1:${apiPort}/healthz`)).ok;
     } catch {
       // not up yet
@@ -51,6 +58,8 @@ try {
   }
   assert.ok(ready, 'server did not become ready');
 
+  // Loopback-only test server; no data leaves the host.
+  // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
   await fetch(`http://127.0.0.1:${apiPort}/v1/enrollments/smoke/progress`, {
     headers: {
       authorization: 'Bearer dev:usr_01JABCDEFGHJKMNPQRSTVWXYZ1',
