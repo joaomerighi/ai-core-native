@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { clerkMiddleware } from '@clerk/hono';
 import { context, trace } from '@opentelemetry/api';
 import { type Context, Hono } from 'hono';
@@ -35,6 +35,12 @@ import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
 import { securityHeaders } from './security-headers';
 import { remainingMs, timeoutMiddleware } from './timeout';
+
+const constantTimeEqual = (left: string, right: string): boolean =>
+  timingSafeEqual(
+    createHash('sha256').update(left).digest(),
+    createHash('sha256').update(right).digest(),
+  );
 
 export interface AppDependencies {
   store: EnrollmentStore;
@@ -102,7 +108,10 @@ export function createApp({ store, config, quota }: AppDependencies) {
     }
     if (
       config.METRICS_TOKEN &&
-      c.req.header('authorization') !== `Bearer ${config.METRICS_TOKEN}`
+      !constantTimeEqual(
+        c.req.header('authorization') ?? '',
+        `Bearer ${config.METRICS_TOKEN}`,
+      )
     ) {
       throw new ApiError('UNAUTHENTICATED', 'A metrics token is required.');
     }

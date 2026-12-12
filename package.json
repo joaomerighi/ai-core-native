@@ -45,6 +45,7 @@
     "@opentelemetry/instrumentation-http": "^0.302.0",
     "@opentelemetry/instrumentation-pg": "^0.79.1",
     "@opentelemetry/sdk-node": "^0.302.0",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "hono": "^5.0.1",
     "jose": "^6.3.1",
     "pg": "^8.23.1",

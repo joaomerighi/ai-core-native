@@ -43,23 +43,54 @@ const labelsOf = (labels: Record<string, string>) =>
 const keyOf = (name: string, labels: string) => `${name}|${labels}`;
 const series = (labels: string) => (labels ? `{${labels}}` : '');
 
+/** Hard cap: client-influenced labels cannot grow the registry without bound. */
+export const MAX_SERIES = 1000;
+const OVERFLOW = 'overflow="true"';
+function bounded(
+  name: string,
+  labels: Record<string, string>,
+  exists: boolean,
+  size: number,
+): { labels: string; key: string } {
+  const rendered = labelsOf(labels);
+  const key = keyOf(name, rendered);
+  if (exists || size < MAX_SERIES) return { labels: rendered, key };
+  return { labels: OVERFLOW, key: keyOf(name, OVERFLOW) };
+}
+
 export const metrics = {
   inc(name: string, labels: Record<string, string> = {}, delta = 1) {
-    const rendered = labelsOf(labels);
-    const key = keyOf(name, rendered);
+    const raw = keyOf(name, labelsOf(labels));
+    const { labels: rendered, key } = bounded(
+      name,
+      labels,
+      counters.has(raw),
+      counters.size,
+    );
     const counter = counters.get(key) ?? { name, labels: rendered, value: 0 };
     counter.value += delta;
     counters.set(key, counter);
   },
 
   set(name: string, value: number, labels: Record<string, string> = {}) {
-    const rendered = labelsOf(labels);
-    gauges.set(keyOf(name, rendered), { name, labels: rendered, value });
+    const raw = keyOf(name, labelsOf(labels));
+    const { labels: rendered, key } = bounded(
+      name,
+      labels,
+      gauges.has(raw),
+      gauges.size,
+    );
+    gauges.set(key, { name, labels: rendered, value });
   },
 
   observe(name: string, value: number, labels: Record<string, string> = {}) {
-    const rendered = labelsOf(labels);
-    const key = keyOf(name, rendered);
+    const raw = keyOf(name, labelsOf(labels));
+    const { labels: rendered, key } = bounded(
+      name,
+      labels,
+      histograms.has(raw),
+      histograms.size,
+    );
     const histogram = histograms.get(key) ?? {
       name,
       labels: rendered,
@@ -67,10 +98,9 @@ export const metrics = {
       sum: 0,
       count: 0,
     };
-    BUCKETS.forEach((bucket, index) => {
-      if (value <= bucket)
-        histogram.buckets[index] = (histogram.buckets[index] ?? 0) + 1;
-    });
+    const index = BUCKETS.findIndex((bucket) => value <= bucket);
+    if (index >= 0)
+      histogram.buckets[index] = (histogram.buckets[index] ?? 0) + 1;
     histogram.sum += value;
     histogram.count += 1;
     histograms.set(key, histogram);

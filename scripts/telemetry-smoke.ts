@@ -34,6 +34,7 @@ const child = spawn(
       HOST: '127.0.0.1',
       OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${collectorPort}`,
       OTEL_SERVICE_NAME: 'telemetry-smoke',
+      OTEL_TRACES_SAMPLE_RATIO: '1',
       OTEL_BSP_SCHEDULE_DELAY: '200',
     },
     stdio: 'ignore',

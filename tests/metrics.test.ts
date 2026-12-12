@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
 import { loadConfig } from '../src/api/config';
 import { InMemoryStore } from '../src/api/in-memory-store';
-import { metrics, routeLabel } from '../src/api/metrics';
+import { MAX_SERIES, metrics, routeLabel } from '../src/api/metrics';
 
 const auth = {
   authorization: 'Bearer dev:usr_01JABCDEFGHJKMNPQRSTVWXYZ1',
@@ -27,9 +27,22 @@ describe('metrics', () => {
     expect(out).toContain('# TYPE x_total counter');
     expect(out).toContain('x_total{a="1",b="2"} 1');
     expect(out).toContain('d_ms_bucket{le="10",route="/r"} 1');
+    expect(out).toContain('d_ms_bucket{le="5000",route="/r"} 1');
     expect(out).toContain('d_ms_bucket{le="+Inf",route="/r"} 1');
     expect(out).toContain('d_ms_sum{route="/r"} 7');
     expect(out).toContain('d_ms_count{route="/r"} 1');
+  });
+
+  it('caps the registry instead of growing without bound', () => {
+    for (let index = 0; index < MAX_SERIES + 10; index += 1) {
+      metrics.inc('c_total', { path: `/unique-${index}` });
+    }
+    const lines = metrics
+      .render()
+      .split('\n')
+      .filter((line) => line.startsWith('c_total{'));
+    expect(lines.length).toBeLessThanOrEqual(MAX_SERIES + 1);
+    expect(lines.some((line) => line.includes('overflow="true"'))).toBe(true);
   });
 
   it('labels requests with the route pattern, not raw ids', async () => {

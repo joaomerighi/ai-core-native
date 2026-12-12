@@ -103,8 +103,11 @@ function enforce(retryAfterSeconds: number) {
 export function admission(limit: number, windowMs: number, shared?: TakeQuota) {
   const local = localQuota();
   return createMiddleware<AppEnv>(async (c, next) => {
-    // Liveness must never depend on attacker-controllable counters.
-    if (c.req.path === '/healthz' && ['GET', 'HEAD'].includes(c.req.method)) {
+    // Liveness and metrics must never depend on attacker-controllable counters.
+    if (
+      ['/healthz', '/metrics'].includes(c.req.path) &&
+      ['GET', 'HEAD'].includes(c.req.method)
+    ) {
       await next();
       return;
     }
