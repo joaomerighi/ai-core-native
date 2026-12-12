@@ -111,15 +111,19 @@ export function render(entries: Entry[], version: string): string {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
-function main() {
-  const args = process.argv.slice(2);
+export function parseArgs(args: string[]): { from: string; version: string } {
   const versionIndex = args.indexOf('--version');
   const version =
     versionIndex >= 0 ? (args[versionIndex + 1] ?? 'Unreleased') : 'Unreleased';
   const refIndex = args.findIndex(
-    (arg, index) => !arg.startsWith('--') && index !== versionIndex + 1,
+    (arg, index) =>
+      !arg.startsWith('--') && (versionIndex < 0 || index !== versionIndex + 1),
   );
-  const from = refIndex >= 0 ? (args[refIndex] ?? '') : '';
+  return { from: refIndex >= 0 ? (args[refIndex] ?? '') : '', version };
+}
+
+function main() {
+  const { from, version } = parseArgs(process.argv.slice(2));
   const range = from ? `${from}..HEAD` : 'HEAD';
   const raw = execFileSync(
     'git',

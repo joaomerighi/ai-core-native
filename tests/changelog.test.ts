@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLog, render, toEntries } from '../scripts/changelog';
+import { parseArgs, parseLog, render, toEntries } from '../scripts/changelog';
 
 const log = [
   ['abc1234567890', 'feat(09.2): sign release images', ''],
@@ -17,6 +17,21 @@ const log = [
   .join('');
 
 describe('changelog', () => {
+  it('parses a bare ref, with or without --version', () => {
+    expect(parseArgs(['HEAD~2'])).toEqual({
+      from: 'HEAD~2',
+      version: 'Unreleased',
+    });
+    expect(parseArgs(['HEAD~2', '--version', '1.0.0'])).toEqual({
+      from: 'HEAD~2',
+      version: '1.0.0',
+    });
+    expect(parseArgs(['--version', '1.0.0'])).toEqual({
+      from: '',
+      version: '1.0.0',
+    });
+  });
+
   it('parses git records and drops merges', () => {
     expect(parseLog(log).map((c) => c.sha[0])).toEqual([
       'a',
