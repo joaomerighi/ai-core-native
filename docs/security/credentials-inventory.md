@@ -9,6 +9,8 @@ Review on every new integration, role change and offboarding.
 | `CLERK_SECRET_KEY` | Secret | Secret Manager `clerk-secret-key` (planned); local `.env.local` | API runtime | Rotate in Clerk, publish a new secret version |
 | `CLERK_PUBLISHABLE_KEY` | Public identifier | Cloud Run env (planned) | API runtime | No secret rotation; changes with the Clerk instance |
 | `NEON_API_KEY` | Secret | GitHub Actions secret (project-scoped to the preview project) | `preview.yml` | Revoke in Neon; recreate scoped key |
+| `COSIGN_PRIVATE_KEY` / `COSIGN_PASSWORD` | Secret | GitHub Actions secrets | `release.yml` signing | Regenerate the pair, update `infra/cosign.pub` and re-sign |
+| `infra/cosign.pub` | Public key | Repository | Release verification | Replace on key rotation |
 | GCP deploy identity | Federated | Workload Identity Federation (planned; no long-lived key) | Release workflow | Remove the binding |
 | GitHub Actions | Federated (OIDC) | GitHub-managed | CI/CD | Per-repository permissions |
 | `ADMIN_DATABASE_URL` | Secret | Operator machine only (`.env.local`) | Admin scripts (`grant-role`, `grant-access`, `assign-instructor`) | Same as the owner credential |
