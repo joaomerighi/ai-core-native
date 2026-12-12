@@ -35,6 +35,7 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
@@ -42,6 +43,12 @@ jobs:
       - name: Resolve the released commit
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Require the released commit on the default branch
+        env:
+          COMMIT: ${{ steps.commit.outputs.sha }}
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$COMMIT" origin/main
       - name: Require a successful CI run for this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
