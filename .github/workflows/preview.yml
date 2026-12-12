@@ -70,7 +70,7 @@ jobs:
       - name: Apply pending migrations
         if: github.event.action != 'closed'
         run: |
-          docker run --rm --network host \
+          docker run --rm \
             -v "$PWD/db:/db:ro" -v "$RUNNER_TEMP/db_url:/db_url:ro" \
             -e DATABASE_URL_FILE=/db_url \
             pgvector/pgvector@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f \

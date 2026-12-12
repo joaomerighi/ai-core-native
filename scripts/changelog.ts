@@ -48,7 +48,16 @@ export function toEntries(commits: Commit[]): Entry[] {
   const entries: Entry[] = [];
   for (const commit of commits) {
     const match = /^(\w+)(?:\(([^)]+)\))?(!)?: (.+)$/.exec(commit.subject);
-    if (!match) continue;
+    if (!match) {
+      entries.push({
+        type: 'other',
+        scope: null,
+        subject: commit.subject,
+        breaking: false,
+        sha: commit.sha.slice(0, 7),
+      });
+      continue;
+    }
     const [, type = '', scope = null, bang, subject = ''] = match;
     entries.push({
       type,
@@ -60,7 +69,6 @@ export function toEntries(commits: Commit[]): Entry[] {
   }
   return entries;
 }
-
 export function render(entries: Entry[], version: string): string {
   const lines = [`# ${version}`, ''];
   const breaking = entries.filter((entry) => entry.breaking);
@@ -128,7 +136,7 @@ function main() {
   const raw = execFileSync(
     'git',
     ['log', range, '--format=%H%x1f%s%x1f%b%x1e'],
-    { encoding: 'utf8' },
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
   process.stdout.write(render(toEntries(parseLog(raw)), version));
 }

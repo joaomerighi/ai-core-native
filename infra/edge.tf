@@ -65,7 +65,9 @@ resource "google_compute_security_policy" "edge" {
         interval_sec = 60
       }
       ban_threshold {
-        count        = var.edge_rate_limit_per_minute * 2
+        # Twice the maximum allowed volume in the 5-minute window: a client
+        # staying within the rate limit can never trigger the ban.
+        count        = var.edge_rate_limit_per_minute * 10
         interval_sec = 300
       }
     }
@@ -116,11 +118,19 @@ resource "google_compute_url_map" "https" {
   default_service = google_compute_backend_service.api[0].id
 }
 
+resource "google_compute_ssl_policy" "edge" {
+  count           = local.edge_count
+  name            = "${var.service_name}-tls"
+  profile         = "MODERN"
+  min_tls_version = "TLS_1_2"
+}
+
 resource "google_compute_target_https_proxy" "edge" {
   count            = local.edge_count
   name             = "${var.service_name}-https-proxy"
   url_map          = google_compute_url_map.https[0].id
   ssl_certificates = [google_compute_managed_ssl_certificate.edge[0].id]
+  ssl_policy       = google_compute_ssl_policy.edge[0].id
 }
 
 resource "google_compute_global_forwarding_rule" "https" {

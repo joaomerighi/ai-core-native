@@ -30,8 +30,9 @@ DIGEST=sha256:...   # from release.json, never a local build
 REF=$REGION-docker.pkg.dev/$PROJECT_ID/core-ai-native/api@$DIGEST
 
 gcloud auth configure-docker $REGION-docker.pkg.dev
-# Copy the signed digest between registries with a digest-preserving tool
-# (for example crane or skopeo), then verify the signature before deploy:
+# Copy the signed digest between registries while preserving signatures and
+# attestations (cosign copies the image plus its OCI artifacts), then verify:
+cosign copy ghcr.io/joaomerighi/ai-core-native-api@$DIGEST $REF
 cosign verify --key infra/cosign.pub --insecure-ignore-tlog=true ghcr.io/joaomerighi/ai-core-native-api@$DIGEST
 ```
 

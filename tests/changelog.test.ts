@@ -57,7 +57,8 @@ describe('changelog', () => {
     expect(out).toContain('- **09.2**: sign release images (abc1234)');
     expect(out).toContain('## Security');
     expect(out).toContain('## Maintenance');
+    expect(out).toContain('## Other');
+    expect(out).toContain('random commit without convention');
     expect(out).not.toContain('Merge branch');
-    expect(out).not.toContain('random commit');
   });
 });

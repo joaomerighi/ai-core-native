@@ -10,7 +10,7 @@ revision=${3:?revision}
 mode=${4:-}
 
 [[ "$service" =~ ^[a-z][a-z0-9-]*$ ]] || { echo "Invalid service name" >&2; exit 2; }
-[[ "$region" =~ ^[a-z]+-[a-z]+[0-9]$ ]] || { echo "Invalid region" >&2; exit 2; }
+[[ "$region" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] || { echo "Invalid region" >&2; exit 2; }
 [[ "$revision" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || { echo "Invalid revision" >&2; exit 2; }
 
 cmd=(gcloud run services update-traffic "$service" --region "$region" --to-revisions "$revision=100")
