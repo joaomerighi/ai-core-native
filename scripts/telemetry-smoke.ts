@@ -31,6 +31,7 @@ const child = spawn(
       AUTH_MODE: 'dev',
       DATABASE_URL: 'postgres://127.0.0.1:1/smoke',
       PORT: String(apiPort),
+    HOST: '127.0.0.1',
       OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${collectorPort}`,
       OTEL_SERVICE_NAME: 'telemetry-smoke',
       OTEL_BSP_SCHEDULE_DELAY: '200',

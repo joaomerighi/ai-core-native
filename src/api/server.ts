@@ -40,24 +40,35 @@ const app = createApp({
   quota: sharedQuota(pool),
 });
 
-const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
-  console.log(`API listening on :${info.port}`);
-});
+const server = serve(
+  {
+    fetch: app.fetch,
+    port: config.PORT,
+    ...(config.HOST ? { hostname: config.HOST } : {}),
+  },
+  (info) => {
+    console.log(`API listening on :${info.port}`);
+  },
+);
 
+let closing = false;
 const shutdown = () => {
-  // Bound the drain: Cloud Run terminates the instance after its grace period.
-  const force = setTimeout(() => process.exit(1), 15_000);
-  force.unref();
+  if (closing) return;
+  closing = true;
+  // Bound the drain below Cloud Run's 10 s termination grace; keep the timer
+  // unref'd so the SDK can still flush while the loop is alive.
+  setTimeout(() => process.exit(1), 8_000).unref();
+  setTimeout(() => {
+    (server as { closeAllConnections?: () => void }).closeAllConnections?.();
+  }, 3_000).unref();
   server.close(() => {
     pool.end().then(
       () => {
         // The preloaded telemetry flushes on the same signal; let it finish.
         process.exitCode = 0;
-        clearTimeout(force);
       },
       () => {
         process.exitCode = 1;
-        clearTimeout(force);
       },
     );
   });

@@ -6,6 +6,7 @@ const ConfigSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(8080),
+  HOST: z.string().min(1).optional(),
   AUTH_MODE: z.enum(['dev', 'jwks', 'clerk']).default('dev'),
   JWKS_URL: z.string().url().optional(),
   CLERK_SECRET_KEY: z.string().trim().min(1).optional(),

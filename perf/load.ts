@@ -61,6 +61,7 @@ const app = createApp({
     AUTH_MODE: 'dev',
     RATE_LIMIT_READS: '10000000',
     RATE_LIMIT_PREAUTH: '10000000',
+    HOST: '127.0.0.1',
     RATE_LIMIT_WRITES: '10000000',
   }),
 });

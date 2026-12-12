@@ -94,35 +94,22 @@ function enforce(retryAfterSeconds: number) {
     });
 }
 
-/** Best-effort client identity for admission only, never for authorization. */
-function clientIp(forwardedFor: string | undefined): string {
-  // The load balancer appends the address of the peer it saw; the rightmost
-  // entry is the least spoofable. Falls back to a single direct bucket.
-  const last = forwardedFor?.split(',').at(-1)?.trim();
-  return last && /^[0-9a-fA-F:.]{3,45}$/.test(last) ? last : 'direct';
-}
-
-/** Shed overload locally before touching the pool; never trust forwarded addresses for identity. */
-export function admission(
-  limit: number,
-  windowMs: number,
-  shared?: TakeQuota,
-  perIpLimit = Math.max(1, Math.floor(limit / 10)),
-) {
+/**
+ * Sheds overload locally before touching the pool. Client addresses are not
+ * trusted here: behind the load balancer the X-Forwarded-For chain cannot be
+ * attributed safely, so per-client pre-auth limits belong to Cloud Armor at
+ * the edge (infra/edge.tf), not to this process.
+ */
+export function admission(limit: number, windowMs: number, shared?: TakeQuota) {
   const local = localQuota();
   return createMiddleware<AppEnv>(async (c, next) => {
-    const probe =
-      c.req.path === '/healthz' && ['GET', 'HEAD'].includes(c.req.method);
-    const ip = clientIp(c.req.header('x-forwarded-for'));
-    if (probe) {
-      // The platform health checker reaches the container directly ('direct');
-      // an internet client arrives through the load balancer with its own IP.
-      enforce(await local(`probe:${ip}`, limit, windowMs));
-    } else {
-      enforce(await local(`ip:${ip}`, perIpLimit, windowMs));
-      enforce(await local('preauth', limit, windowMs));
-      if (shared) enforce(await shared('preauth', limit, windowMs));
+    // Liveness must never depend on attacker-controllable counters.
+    if (c.req.path === '/healthz' && ['GET', 'HEAD'].includes(c.req.method)) {
+      await next();
+      return;
     }
+    enforce(await local('preauth', limit, windowMs));
+    if (shared) enforce(await shared('preauth', limit, windowMs));
     remainingMs();
     await next();
   });
