@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { clerkMiddleware } from '@clerk/hono';
+import { context, trace } from '@opentelemetry/api';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
@@ -51,6 +52,8 @@ export function createApp({ store, config, quota }: AppDependencies) {
       const requestId = newId('req');
       c.set('requestId', requestId);
       c.header('X-Request-Id', requestId);
+      const span = trace.getSpan(context.active());
+      if (span) c.header('X-Trace-Id', span.spanContext().traceId);
       await next();
     }),
   );
