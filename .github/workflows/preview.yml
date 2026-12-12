@@ -59,10 +59,12 @@ jobs:
           PROJECT_ID: ${{ vars.NEON_PREVIEW_PROJECT_ID }}
         run: |
           branch="pr-${{ github.event.pull_request.number }}"
-          if ! neon branches get "$branch" --project-id "$PROJECT_ID" >/dev/null 2>&1; then
+          expires_at="$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)"
+          if neon branches get "$branch" --project-id "$PROJECT_ID" >/dev/null 2>&1; then
+            neon branches set-expiration "$branch" --expires-at "$expires_at" --project-id "$PROJECT_ID"
+          else
             neon branches create --name "$branch" --no-secrets \
-              --expires-at "$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)" \
-              --project-id "$PROJECT_ID"
+              --expires-at "$expires_at" --project-id "$PROJECT_ID"
           fi
           # Keep the URL out of logs and argv.
           neon connection-string "$branch" --project-id "$PROJECT_ID" > "$RUNNER_TEMP/db_url"

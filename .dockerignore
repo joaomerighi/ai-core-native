@@ -5,6 +5,7 @@
 !tsconfig.json
 !tsconfig.build.json
 !src
-src/**/*.*
+src/**
+!src/**/
 !src/**/*.ts
 !src/design/tokens.json

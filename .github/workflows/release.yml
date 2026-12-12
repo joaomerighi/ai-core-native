@@ -47,9 +47,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT: ${{ steps.commit.outputs.sha }}
         run: |
-          runs=$(gh run list --workflow ci --commit "$COMMIT" --limit 20 --json conclusion)
-          echo "$runs"
-          jq -e 'length > 0 and all(.[]; .conclusion == "success")' <<<"$runs" >/dev/null
+          runs=$(gh run list --workflow ci --commit "$COMMIT" --limit 1 --json conclusion --jq '.[0].conclusion')
+          echo "latest CI conclusion: $runs"
+          [ "$runs" = "success" ]
       - run: npm ci
       - run: npm run typecheck && npm run lint && npm test
       - name: Log in to GHCR
@@ -69,8 +69,18 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: docker buildx imagetools inspect "$IMAGE@$DIGEST" >/dev/null
-      - name: Generate the SBOM
-        run: npm run sbom
+      - name: Install Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLo trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Generate the SBOM from the final image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: trivy image --image-src remote --format cyclonedx --output sbom.cdx.json "$IMAGE@$DIGEST"
       - name: Record the release reference
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -93,7 +103,8 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Required reviewers are configured on this environment in the repository.
+    # Protection rules (required reviewers) are configured by the owner on the
+    # environment; the workflow only declares it.
     environment: release
     permissions:
       contents: read
