@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies all migrations to a remote Postgres (e.g., Neon) using Docker's psql.
+# Applies pending migrations to a remote Postgres (e.g., Neon) using the ledger.
 # Never prints the connection string.
 # Usage: ./db/migrate-remote.sh [env-file]
 set -euo pipefail
@@ -14,20 +14,13 @@ set +a
 
 : "${DATABASE_URL_UNPOOLED:?DATABASE_URL_UNPOOLED is required}"
 
+# The secret travels in a private file, not in argv or the container environment.
+url_file=$(mktemp)
+trap 'rm -f "$url_file"' EXIT
+printf '%s' "$DATABASE_URL_UNPOOLED" > "$url_file"
+
 docker run --rm -i \
-  -v "$ROOT/db/migrations:/migrations:ro" \
-  -e DATABASE_URL_UNPOOLED \
-  pgvector/pgvector:pg16 bash -c '
-    existing=$(psql "$DATABASE_URL_UNPOOLED" -tAc "select count(*) from information_schema.tables where table_schema = '"'"'public'"'"'")
-    echo "existing tables in public: $existing"
-    if [ "$existing" != "0" ]; then
-      echo "public schema is not empty; nothing applied"
-      exit 0
-    fi
-    for f in /migrations/[0-9][0-9][0-9][0-9]_*.sql; do
-      echo "applying $(basename "$f")"
-      psql "$DATABASE_URL_UNPOOLED" -v ON_ERROR_STOP=1 -f "$f" > /dev/null
-    done
-    echo -n "schema_migrations rows: "
-    psql "$DATABASE_URL_UNPOOLED" -tAc "select count(*) from schema_migrations"
-  '
+  -v "$ROOT/db:/db:ro" -v "$url_file:/db_url:ro" \
+  -e DATABASE_URL_FILE=/db_url \
+  pgvector/pgvector@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f \
+  bash /db/apply-pending.sh

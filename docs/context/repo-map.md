@@ -17,7 +17,7 @@ formacao-ai-native/
 ├── package.json / package-lock.json
 ├── tsconfig.json / tsconfig.build.json
 ├── biome.json
-├── .github/workflows/ci.yml / iac.yml
+├── .github/workflows/ci.yml / iac.yml / preview.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
 │   ├── migrations/0001..0023 + README.md
@@ -26,7 +26,7 @@ formacao-ai-native/
 │   ├── tests/invariants.sql
 │   ├── explain/2026-12-10.txt
 │   ├── examples/{expand-contract,rag}/
-│   ├── dr-read.ts / dr-rehearsal.sh / logical-backup.sh
+│   ├── dr-read.ts / dr-rehearsal.sh / logical-backup.sh / apply-pending.sh
 │   └── verify.sh
 ├── docs/
 │   ├── build/          # phase 05 documents
