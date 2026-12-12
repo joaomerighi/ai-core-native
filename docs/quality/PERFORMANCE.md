@@ -26,3 +26,21 @@ order-of-magnitude regressions while shared runners stay green. The absolute
 - The in-memory harness does not represent database latency. Database
   performance uses `db/perf-pg.sh`; revisit both with real production workloads.
 - New hot paths need a measurement before optimization. No claim without a run.
+
+## Concurrency run (2026-12-12)
+
+`PERF_CONCURRENCY=200 npm run perf`: all 1000 responses were 200, but p95 was
+504 ms and the 200 ms absolute gate failed. The in-memory double clones the whole
+store for every transaction, so this number measures the double under
+contention, not the API. The Postgres-backed harness is the load reference
+(baseline p95 39 ms before the progress query merge, 32 ms after). Do not read
+the 200-concurrency result as production capacity.
+
+## Query plans (2026-12-12)
+
+`db/queries/critical.sql` on the seeded database: progress joins use the
+`gate_results` enrollment/mission index, the active-enrollment guard uses
+`ux_enrollments_active`, capacity uses the cohort lock, the outbox relay uses
+`ix_outbox_pending`, and idempotency/access use their primary keys. Every plan
+executed in under 0.2 ms on the seed, with no sequential scan on a growing table
+except the 45-row `missions_projection`.

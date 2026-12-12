@@ -154,7 +154,11 @@ try {
   }
 
   await runPhase('warmup', 100, 10);
-  const baseline = await runPhase('baseline', 1000, 20);
+  const baseline = await runPhase(
+    'baseline',
+    1000,
+    Number(process.env['PERF_CONCURRENCY'] ?? 20),
+  );
 
   // Chaos: the store fails; the process, the health probe and recovery must survive.
   failing = true;

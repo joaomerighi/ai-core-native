@@ -213,6 +213,39 @@ SELECT assert_true(
   'derived gate count exists for the test enrollment'
 );
 
+-- Completed is impossible without a certificate.
+SELECT assert_true(
+  NOT EXISTS (
+    SELECT 1 FROM enrollments e
+     WHERE e.state = 'Completed'
+       AND NOT EXISTS (SELECT 1 FROM certificates c WHERE c.enrollment_id = e.id)
+  ),
+  'completed enrollments have a certificate'
+);
+
+-- An approved gate always references an approved assessment.
+SELECT assert_true(
+  NOT EXISTS (
+    SELECT 1 FROM gate_results g
+     LEFT JOIN assessments a ON a.id = g.assessment_id
+     WHERE a.id IS NULL OR (g.state = 'Approved' AND a.verdict <> 'Approved')
+  ),
+  'approved gates reference approved assessments'
+);
+
+-- Active seats never exceed the cohort capacity.
+SELECT assert_true(
+  NOT EXISTS (
+    SELECT 1 FROM cohorts c
+     WHERE c.capacity < (
+       SELECT count(*) FROM enrollments e
+        WHERE e.cohort_id = c.id
+          AND e.state IN ('Active', 'AwaitingCertification')
+     )
+  ),
+  'cohort capacity is never exceeded'
+);
+
 SELECT 'ALL INVARIANT TESTS PASSED' AS result;
 
 ROLLBACK;
