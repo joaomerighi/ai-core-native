@@ -33,7 +33,7 @@ export type AppEnv = {
 
 const USER_ID = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 const DEV_TOKEN =
-  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?(?::([a-z:,]+))?$/;
+  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?(?::([a-z]+:[a-z:]+(?:,[a-z:]+)*))?$/;
 
 /**
  * Filters claim scopes to the registry.

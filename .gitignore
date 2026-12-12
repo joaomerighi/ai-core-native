@@ -21,3 +21,5 @@ tfplan
 tfplan.*
 plan.out
 crash*.log
+reports/
+.stryker-tmp/
