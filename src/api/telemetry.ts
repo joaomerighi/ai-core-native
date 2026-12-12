@@ -1,5 +1,6 @@
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 
 /** Enabled only when an OTLP endpoint is configured; tests and local runs stay quiet. */
@@ -23,11 +24,7 @@ function startTelemetry(
   const sdk = new NodeSDK({
     serviceName: env['OTEL_SERVICE_NAME'] ?? 'core-ai-native-api',
     traceExporter: new OTLPTraceExporter(),
-    instrumentations: [
-      getNodeAutoInstrumentations({
-        '@opentelemetry/instrumentation-fs': { enabled: false },
-      }),
-    ],
+    instrumentations: [new HttpInstrumentation(), new PgInstrumentation()],
   });
   sdk.start();
   return sdk;
