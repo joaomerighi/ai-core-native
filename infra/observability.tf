@@ -1,10 +1,11 @@
 locals {
   monitoring_count = var.monitoring_enabled ? 1 : 0
   budget_count     = var.monitoring_enabled && var.billing_account != null ? 1 : 0
-  uptime_count     = var.monitoring_enabled && var.domain != null ? 1 : 0
+  uptime_count     = var.monitoring_enabled && var.edge_enabled && var.domain != null ? 1 : 0
 }
 
 resource "google_monitoring_notification_channel" "email" {
+  depends_on   = [google_project_service.enabled]
   count        = local.monitoring_count
   display_name = "${var.service_name} on-call"
   type         = "email"
@@ -14,6 +15,7 @@ resource "google_monitoring_notification_channel" "email" {
 }
 
 resource "google_monitoring_uptime_check_config" "health" {
+  depends_on   = [google_project_service.enabled]
   count        = local.uptime_count
   display_name = "${var.service_name} health"
   timeout      = "10s"
@@ -105,7 +107,7 @@ resource "google_monitoring_alert_policy" "instance_saturation" {
     display_name = "instance count at the configured maximum"
     condition_threshold {
       filter          = "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"${var.service_name}\" AND metric.type = \"run.googleapis.com/container/instance_count\""
-      comparison      = "COMPARISON_GT"
+      comparison      = "COMPARISON_GE"
       threshold_value = var.max_instances
       duration        = "600s"
       trigger {
@@ -115,7 +117,7 @@ resource "google_monitoring_alert_policy" "instance_saturation" {
         alignment_period     = "300s"
         per_series_aligner   = "ALIGN_MAX"
         cross_series_reducer = "REDUCE_SUM"
-        group_by_fields      = ["resource.label.service_name"]
+        group_by_fields      = ["resource.label.service_name", "resource.label.revision_name"]
       }
     }
   }
@@ -151,6 +153,7 @@ resource "google_monitoring_alert_policy" "uptime" {
 }
 
 resource "google_billing_budget" "monthly" {
+  depends_on      = [google_project_service.enabled]
   count           = local.budget_count
   billing_account = var.billing_account
   display_name    = "${var.service_name} monthly"

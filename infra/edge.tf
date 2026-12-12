@@ -15,19 +15,22 @@ locals {
 
 # Edge is optional and only meaningful with a release and a DNS name.
 resource "google_compute_global_address" "edge" {
-  count = local.edge_count
-  name  = "${var.service_name}-edge-ip"
+  depends_on = [google_project_service.enabled]
+  count      = local.edge_count
+  name       = "${var.service_name}-edge-ip"
 }
 
 resource "google_compute_managed_ssl_certificate" "edge" {
-  count = local.edge_count
-  name  = "${var.service_name}-edge-cert"
+  depends_on = [google_project_service.enabled]
+  count      = local.edge_count
+  name       = "${var.service_name}-edge-cert"
   managed {
     domains = [var.domain]
   }
 }
 
 resource "google_compute_security_policy" "edge" {
+  depends_on  = [google_project_service.enabled]
   count       = local.edge_count
   name        = "${var.service_name}-edge"
   description = "OWASP CRS 4.22 WAF and per-IP rate limit for the API edge"
@@ -112,6 +115,16 @@ resource "google_compute_backend_service" "api" {
   }
 }
 
+resource "google_cloud_run_v2_service_iam_member" "edge_invoker" {
+  count    = local.edge_count
+  name     = google_cloud_run_v2_service.api[0].name
+  location = google_cloud_run_v2_service.api[0].location
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+  # Safe only with INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER: the load balancer is
+  # the sole path, and the application still requires bearer authentication.
+}
+
 resource "google_compute_url_map" "https" {
   count           = local.edge_count
   name            = "${var.service_name}-url"
@@ -119,6 +132,7 @@ resource "google_compute_url_map" "https" {
 }
 
 resource "google_compute_ssl_policy" "edge" {
+  depends_on      = [google_project_service.enabled]
   count           = local.edge_count
   name            = "${var.service_name}-tls"
   profile         = "MODERN"
