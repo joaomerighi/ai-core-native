@@ -665,34 +665,15 @@ export class PostgresStore implements EnrollmentStore {
 
         const version = current.content_version_id;
 
-        const byTier = await client.query<{
-          tier: number;
-          mandatory_total: number;
-          mandatory_approved: number;
-        }>(
-          `SELECT m.tier,
-                  count(*) FILTER (WHERE m.mandatory)::int AS mandatory_total,
-                  count(g.id) FILTER (WHERE g.state = 'Approved' AND m.mandatory)::int
-                    AS mandatory_approved
-             FROM missions_projection m
-             LEFT JOIN gate_results g
-               ON g.mission_id = m.id
-              AND g.content_version_id = m.content_version_id
-              AND g.enrollment_id = $1
-            WHERE m.content_version_id = $2
-            GROUP BY m.tier
-            ORDER BY m.tier`,
-          [enrollmentId, version],
-        );
-
         const missions = await client.query<{
           id: string;
           code: string;
           title: string;
           tier: number;
+          mandatory: boolean;
           gate_state: MissionProgressRecord['gateState'];
         }>(
-          `SELECT m.id, m.code, m.title, m.tier,
+          `SELECT m.id, m.code, m.title, m.tier, m.mandatory,
                   CASE
                     WHEN g.state = 'Approved' THEN 'Approved'
                     WHEN g.state = 'Failed' THEN 'Failed'
@@ -709,13 +690,17 @@ export class PostgresStore implements EnrollmentStore {
           [enrollmentId, version],
         );
 
-        const tierRow = (tier: 1 | 2 | 3) =>
-          byTier.rows.find((row) => row.tier === tier);
-        const snapshotByTier = ([1, 2, 3] as const).map((tier) => ({
-          tier,
-          total: tierRow(tier)?.mandatory_total ?? 0,
-          approved: tierRow(tier)?.mandatory_approved ?? 0,
-        }));
+        const snapshotByTier = ([1, 2, 3] as const).map((tier) => {
+          const mandatory = missions.rows.filter(
+            (row) => row.tier === tier && row.mandatory,
+          );
+          return {
+            tier,
+            total: mandatory.length,
+            approved: mandatory.filter((row) => row.gate_state === 'Approved')
+              .length,
+          };
+        });
 
         return {
           mandatoryGates: snapshotByTier.reduce(

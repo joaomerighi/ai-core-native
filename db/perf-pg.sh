@@ -37,7 +37,7 @@ docker exec "$NAME" psql -U postgres -d course -c \
 
 DATABASE_URL="postgres://postgres:dev@127.0.0.1:$PG_PORT/course" \
   AUTH_MODE=dev PORT="$API_PORT" \
-  RATE_LIMIT_READS=10000000 RATE_LIMIT_WRITES=10000000 \
+  RATE_LIMIT_READS=10000000 RATE_LIMIT_WRITES=10000000 RATE_LIMIT_PREAUTH=10000000 \
   node "$ROOT/dist/server.js" &
 API_PID=$!
 
