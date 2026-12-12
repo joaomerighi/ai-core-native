@@ -1,0 +1,34 @@
+# Account and Deployment Hygiene Check
+
+- **Date:** 2026-12-12
+- **Scope:** the 19-item launch checklist, checked against code, GitHub, Clerk, Neon and the deploy plan.
+- **Rule:** no item is marked done without evidence. External settings are marked TO VERIFY when the dashboard is not reachable from this session.
+
+| # | Item | Status | Evidence / next action |
+|---|---|---|---|
+| 1 | New users confirm email | TO VERIFY | Clerk requires verification before issuing a session; our JIT trusts the verified Clerk session (`src/api/auth.ts`). Check the Clerk email settings (MCP was Unauthorized). |
+| 2 | Leaked password checks | TO VERIFY | Clerk password settings. Enable compromised-password detection in the dashboard. |
+| 3 | Minimum password length | TO VERIFY | Clerk password settings. Set at least 12 characters. |
+| 4 | CAPTCHA on signup | TO VERIFY | Clerk attack protection applies to sign-up and sign-in. Enable bot protection. |
+| 5 | Redirects only to your domain | PARTIAL | The API has no redirect endpoint (grep over `src/api`). Clerk allowed origins/redirect URLs must be restricted in the dashboard. |
+| 6 | Log out after N days | TO VERIFY | Clerk session lifetime/inactivity settings. The API keeps no server session. |
+| 7 | Storage buckets locked | N/A NOW | No buckets exist yet. Artifact Registry is private by IAM. Policy: state and backups private; only intentional course assets public. |
+| 8 | Cap upload size | DONE (API) | 64 KiB body limit with a structured 413 (`src/api/app.ts`, tested). No file uploads exist yet. |
+| 9 | API key restricted to domain/app | N/A NOW | The product issues no API keys. Clerk keys are server-side. MCP/A2A scopes are in `src/a2a`. Restrict keys when the first one exists. |
+| 10 | Fraud checks with payment provider | N/A NOW | No payment provider yet. Add to the launch checklist before taking payments. |
+| 11 | Registrar lock for the domain | N/A NOW | No domain yet. Do it at purchase. |
+| 12 | Secret scanning in the repo | PARTIAL | Local secretlint runs in CI and pre-commit. GitHub secret scanning is disabled and needs GitHub Advanced Security on a private repo. |
+| 13 | Protect the main branch | BLOCKED | GitHub returned 403: branch protection/rulesets need GitHub Pro or a public repository (currently private). Decide: upgrade, go public, or accept the risk with review discipline. |
+| 14 | Alerts for outdated packages | DONE | Vulnerability alerts and automated security fixes enabled on 2026-12-12; `.github/dependabot.yml` covers npm, Actions and Docker; `npm audit` runs in CI. |
+| 15 | Each teammate their own login | POLICY | No teammates yet. Rule recorded in `credentials-inventory.md`. |
+| 16 | Remove access the day someone leaves | POLICY | Offboarding steps recorded in `credentials-inventory.md`. |
+| 17 | Alert when signups spike | PENDING | Needs production monitoring (Phase 10, GCP). Add a sign-up metric and threshold alert. |
+| 18 | One list of every key | DONE | `docs/security/credentials-inventory.md` (no values). |
+| 19 | Independent review of these settings | PARTIAL | Repo and CI items verified here; Clerk, GitHub plan, domain and payments need the owner's dashboard access. |
+
+## Decisions needed from the owner
+
+1. Clerk dashboard: items 1-6 (email verification, breached passwords, minimum
+   length, CAPTCHA, session lifetime, allowed origins).
+2. GitHub plan: item 13 (branch protection requires Pro or a public repo).
+3. Launch items: domain lock (11), payment fraud checks (10), signup alert (17).
