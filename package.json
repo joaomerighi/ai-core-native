@@ -30,7 +30,7 @@
     "access:grant": "tsx scripts/grant-access.ts",
     "test:integration": "bash db/api-integration.sh",
     "check:secrets": "secretlint \"**/*\"",
-    "check:sast": "uvx semgrep scan --config p/owasp-top-ten --error --quiet",
+    "check:sast": "uvx semgrep==1.189.0 scan --config p/owasp-top-ten --error --quiet",
     "check:provenance": "node scripts/check-provenance.mjs",
     "sbom": "cyclonedx-npm --ignore-npm-errors --output-file sbom.cdx.json",
     "cohort:instructor": "tsx scripts/assign-instructor.ts"

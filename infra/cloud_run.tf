@@ -38,6 +38,11 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       env {
+        name  = "FEATURE_FLAGS"
+        value = var.feature_flags
+      }
+
+      env {
         name  = "CLERK_PUBLISHABLE_KEY"
         value = var.release.clerk_publishable_key
       }

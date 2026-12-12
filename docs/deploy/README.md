@@ -17,19 +17,22 @@
 
 Review a bootstrap plan with `project_id` and no `release` in a new environment.
 It provisions APIs, the registry, service identity, secret containers and grants.
-After approved bootstrap, publish the tested image from a clean checkout. Record
-the registry digest; the build tag is not a release reference.
+After approved bootstrap, take the image digest produced and signed by the
+release workflow (`release.json` artifact, GHCR). Never build or push from a
+developer machine for a deployment. When GCP is available, mirror that exact
+digest into Artifact Registry and deploy by digest; the Terraform `release`
+input accepts only `${region}-docker.pkg.dev/${project}/core-ai-native/api@sha256:...`.
 
 ```bash
 PROJECT_ID=your-project
 REGION=us-central1
-REPO=core-ai-native
-IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/api:$(git rev-parse --short HEAD)
+DIGEST=sha256:...   # from release.json, never a local build
+REF=$REGION-docker.pkg.dev/$PROJECT_ID/core-ai-native/api@$DIGEST
 
 gcloud auth configure-docker $REGION-docker.pkg.dev
-
-docker build -t $IMAGE .
-docker push $IMAGE
+# Copy the signed digest between registries with a digest-preserving tool
+# (for example crane or skopeo), then verify the signature before deploy:
+cosign verify --key infra/cosign.pub --insecure-ignore-tlog=true ghcr.io/joaomerighi/ai-core-native-api@$DIGEST
 ```
 
 ## 3. Migrate the Database

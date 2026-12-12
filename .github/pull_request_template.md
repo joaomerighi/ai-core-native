@@ -38,4 +38,4 @@
 
 `src/api/auth.ts`, `src/contracts/**`, `src/a2a/**`, `db/migrations/**`,
 `docs/specs/openapi.yaml`, payment/access/gate/certificate code, `.github/**`,
-`Dockerfile`, `biome.json`, `tsconfig*.json`, `docs/legal/**`.
+`Dockerfile`, `biome.json`, `tsconfig*.json`, `docs/legal/**`, `infra/**`.

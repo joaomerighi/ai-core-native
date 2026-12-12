@@ -17,6 +17,12 @@ concurrency:
   cancel-in-progress: ${{ github.event.action != 'closed' }}
 
 jobs:
+  cleanup-warning:
+    if: github.event.action == 'closed' && vars.NEON_PREVIEW_PROJECT_ID == ''
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "::warning::NEON_PREVIEW_PROJECT_ID is unset; preview branches may leak. Configure it or delete the branch manually."
+
   neon:
     # Fork PRs never receive secrets. Skip cleanly when the preview project is unset.
     if: >-

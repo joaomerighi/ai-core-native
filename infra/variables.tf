@@ -54,6 +54,12 @@ variable "clerk_secret_key_secret_id" {
   default = "clerk-secret-key"
 }
 
+variable "feature_flags" {
+  type        = string
+  default     = ""
+  description = "Comma-separated allowlisted flags (validated by the API at startup)."
+}
+
 variable "edge_enabled" {
   type        = bool
   default     = false
