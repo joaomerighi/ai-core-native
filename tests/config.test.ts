@@ -21,6 +21,12 @@ describe('config', () => {
     );
   });
 
+  it('rejects an unknown feature flag at startup', () => {
+    expect(() => loadConfig({ FEATURE_FLAGS: 'mentor_hint' })).toThrow(
+      /Unknown feature flag/,
+    );
+  });
+
   it('requires issuer and audience in JWKS mode', () => {
     expect(() =>
       loadConfig({

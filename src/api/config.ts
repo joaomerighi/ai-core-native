@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseFlags } from './feature-flags';
 
 const ConfigSchema = z.object({
   NODE_ENV: z
@@ -42,6 +43,7 @@ const ConfigSchema = z.object({
   JWT_ISSUER: z.string().min(1).optional(),
   JWT_AUDIENCE: z.string().min(1).optional(),
   DATABASE_URL: z.string().url().optional(),
+  FEATURE_FLAGS: z.string().optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -70,5 +72,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.AUTH_MODE === 'clerk' && !config.CLERK_PUBLISHABLE_KEY) {
     throw new Error('CLERK_PUBLISHABLE_KEY is required when AUTH_MODE=clerk');
   }
+  parseFlags(config.FEATURE_FLAGS);
   return config;
 }
