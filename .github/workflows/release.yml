@@ -73,11 +73,15 @@ jobs:
       - name: Verify the signature
         run: cosign verify --key infra/cosign.pub --insecure-ignore-tlog=true "$IMAGE@${{ steps.build.outputs.digest }}" >/dev/null
       - name: Record the release reference
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
         run: |
-          jq -n --arg image "$IMAGE" --arg digest "${{ steps.build.outputs.digest }}" \
-            --arg commit "${{ github.sha }}" --arg ref "${{ github.ref }}" \
+          jq -n --arg image "$IMAGE" --arg digest "$DIGEST" \
+            --arg commit "$COMMIT" --arg ref "$REF" \
             '{image:$image, digest:$digest, commit:$commit, ref:$ref}' > release.json
-          echo "Release: \`$IMAGE@${{ steps.build.outputs.digest }}\` (commit ${{ github.sha }})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: \`$IMAGE@$DIGEST\` (commit $COMMIT)" >> "$GITHUB_STEP_SUMMARY"
       - run: npm run sbom
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
