@@ -6,7 +6,7 @@
   "description": "Free-to-learn AI-native SDLC course and its closed core.",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "build:server": "esbuild src/api/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
+    "build:server": "esbuild src/api/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js && esbuild src/api/telemetry-preload.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/telemetry.js",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -64,7 +64,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.15",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.12",
+    "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",
@@ -75,5 +75,8 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

@@ -19,4 +19,4 @@ COPY package.json ./
 COPY --from=build /app/dist/server.js ./dist/server.js
 EXPOSE 8080
 USER 1000:1000
-CMD ["node", "dist/server.js"]
+CMD ["node", "--import", "./dist/telemetry.js", "dist/server.js"]

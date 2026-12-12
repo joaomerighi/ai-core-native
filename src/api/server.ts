@@ -1,3 +1,4 @@
+// biome-ignore-all assist/source/organizeImports: telemetry must initialize before the instrumented libraries
 import { serve } from '@hono/node-server';
 import { Pool } from 'pg';
 import { createApp } from './app';
@@ -5,7 +6,6 @@ import { loadConfig } from './config';
 import { PostgresStore } from './postgres-store';
 import { sharedQuota } from './rate-limit';
 import { assertRuntimeRole } from './runtime-role';
-import { telemetry } from './telemetry';
 
 const config = loadConfig();
 if (!config.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -47,9 +47,9 @@ const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
 
 const shutdown = () => {
   server.close(() => {
-    void pool.end().then(async () => {
-      await telemetry?.shutdown();
-      process.exit(0);
+    void pool.end().then(() => {
+      // The preloaded telemetry flushes on the same signal; let it finish.
+      process.exitCode = 0;
     });
   });
 };

@@ -14,10 +14,11 @@ export function telemetryEnabled(
 }
 
 /**
- * Starts tracing. Imported first by the server entry point so HTTP and pg are
- * instrumented before they load. Without an endpoint it is a no-op.
+ * Starts tracing. Loaded as a Node preload (`node --import dist/telemetry.js`)
+ * so HTTP and pg are instrumented before the server imports them. Without an
+ * endpoint it is a no-op.
  */
-function startTelemetry(
+export function startTelemetry(
   env: NodeJS.ProcessEnv = process.env,
 ): NodeSDK | undefined {
   if (!telemetryEnabled(env)) return undefined;
@@ -29,5 +30,3 @@ function startTelemetry(
   sdk.start();
   return sdk;
 }
-
-export const telemetry = startTelemetry();
