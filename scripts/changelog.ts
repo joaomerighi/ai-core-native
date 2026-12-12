@@ -108,7 +108,7 @@ export function render(entries: Entry[], version: string): string {
       lines.push(`- ${entry.subject} (${entry.sha})`);
     lines.push('');
   }
-  return lines.join('\n').trimEnd() + '\n';
+  return `${lines.join('\n').trimEnd()}\n`;
 }
 
 function main() {
