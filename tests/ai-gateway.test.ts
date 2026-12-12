@@ -150,6 +150,31 @@ describe('model gateway', () => {
     });
   });
 
+  it('does not poison the breaker with budget rejections', async () => {
+    const events: AiCallEvent[] = [];
+    let call = 0;
+    const p = provider('p', async () => {
+      call += 1;
+      return call === 1
+        ? { text: 'big', inputTokens: 100000, outputTokens: 0 }
+        : { text: 'ok', inputTokens: 1, outputTokens: 0 };
+    });
+    const gw = gateway([p], events, {
+      budget: {
+        maxCostUsdPerCall: 0.001,
+        maxCostUsdPerDay: 10,
+        maxLatencyMs: 100,
+      },
+      breaker: { failureThreshold: 1, cooldownMs: 1000, now: () => 0 },
+    });
+    await expect(gw.complete('mentor_hint', request)).rejects.toMatchObject({
+      code: 'AI_BUDGET_EXCEEDED',
+    });
+    await expect(gw.complete('mentor_hint', request)).resolves.toMatchObject({
+      provider: 'p',
+    });
+  });
+
   it('fails closed on missing pricing', async () => {
     const events: AiCallEvent[] = [];
     await expect(

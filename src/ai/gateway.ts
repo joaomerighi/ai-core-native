@@ -183,22 +183,21 @@ export class ModelGateway {
         const costUsd =
           (output.inputTokens / 1000) * price.inputPer1k +
           (output.outputTokens / 1000) * price.outputPer1k;
+        // The provider already produced (and billed) this call: record it
+        // before any cap decision can throw.
+        this.spentUsd += costUsd;
         if (costUsd > this.options.budget.maxCostUsdPerCall) {
           throw new GatewayError(
             'AI_BUDGET_EXCEEDED',
             'call cost above the cap',
           );
         }
-        if (
-          this.dailySpend() + costUsd >
-          this.options.budget.maxCostUsdPerDay
-        ) {
+        if (this.spentUsd > this.options.budget.maxCostUsdPerDay) {
           throw new GatewayError(
             'AI_BUDGET_EXCEEDED',
             'daily AI budget exhausted',
           );
         }
-        this.spentUsd += costUsd;
         this.breaker.success(candidate.provider, candidate.model);
         const latencyMs = performance.now() - started;
         this.log({
@@ -223,9 +222,11 @@ export class ModelGateway {
           latencyMs,
         };
       } catch (error) {
-        this.breaker.failure(candidate.provider, candidate.model);
         lastCode =
           error instanceof GatewayError ? error.code : 'AI_UNAVAILABLE';
+        // A budget stop is not a provider fault; keep the breaker closed.
+        if (lastCode !== 'AI_BUDGET_EXCEEDED')
+          this.breaker.failure(candidate.provider, candidate.model);
         this.log({
           event: 'ai_call',
           task,
