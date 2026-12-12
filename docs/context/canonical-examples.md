@@ -10,8 +10,8 @@ Good and bad examples that define the style of this repository. When in doubt, c
 ```ts
 export function progressPercent(approved: number, mandatory: number): number {
   if (mandatory <= 0) return 100;
-  const ratio = Math.min(approved, mandatory) / mandatory;
-  return Math.max(0, Math.min(100, Math.floor(ratio * 100)));
+  const bounded = Math.min(Math.max(approved, 0), mandatory);
+  return Math.max(0, Math.min(100, Math.floor((bounded * 100) / mandatory)));
 }
 ```
 

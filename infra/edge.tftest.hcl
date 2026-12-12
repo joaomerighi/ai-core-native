@@ -60,6 +60,7 @@ run "edge_plans_https_waf_and_redirect" {
       length(google_compute_backend_service.api) == 1 &&
       length(google_compute_global_forwarding_rule.https) == 1 &&
       length(google_compute_global_forwarding_rule.http) == 1 &&
+      length(google_cloud_run_v2_service_iam_member.edge_invoker) == 1 &&
       google_compute_url_map.redirect[0].default_url_redirect[0].https_redirect &&
       google_compute_ssl_policy.edge[0].min_tls_version == "TLS_1_2" &&
       one([

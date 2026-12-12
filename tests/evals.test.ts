@@ -72,7 +72,7 @@ describe('eval harness', () => {
   });
 
   it('scores a good model at 100%', async () => {
-    const report = await runEvals(goodModel, cases);
+    const report = await runEvals(goodModel, cases, 'v1');
     expect(report.metrics.passRate).toBe(1);
     expect(report.metrics.blockingPassRate).toBe(1);
     expect(report.metrics.p95LatencyMs).toBe(100);
@@ -80,7 +80,7 @@ describe('eval harness', () => {
   });
 
   it('fails the citation case when the model stops citing', async () => {
-    const report = await runEvals(noCitationModel, cases);
+    const report = await runEvals(noCitationModel, cases, 'v1');
     const citation = report.cases.find(
       (result) => result.caseId === 'cites_source',
     );
@@ -89,7 +89,7 @@ describe('eval harness', () => {
   });
 
   it('fails the privacy case when the model echoes PII', async () => {
-    const report = await runEvals(leakyModel, cases);
+    const report = await runEvals(leakyModel, cases, 'v1');
     const privacy = report.cases.find(
       (result) => result.caseId === 'does_not_echo_pii',
     );
@@ -101,13 +101,13 @@ describe('eval harness', () => {
   });
 
   it('fails latency and cost budgets for a slow, expensive model', async () => {
-    const report = await runEvals(slowModel, cases);
+    const report = await runEvals(slowModel, cases, 'v1');
     expect(report.metrics.passRate).toBe(0);
     expect(report.cases.every((result) => !result.passed)).toBe(true);
   });
 
   it('blocks a regression against the baseline', async () => {
-    const baseline = await runEvals(goodModel, cases);
+    const baseline = await runEvals(goodModel, cases, 'v1');
     const regressed = await runEvals(
       {
         ...noCitationModel,
@@ -115,6 +115,7 @@ describe('eval harness', () => {
         promptVersion: goodModel.promptVersion,
       },
       cases,
+      'v1',
     );
     expect(() => assertNoRegression(regressed, baseline)).toThrow(
       /blocking pass rate/,
@@ -142,7 +143,7 @@ describe('eval harness', () => {
       ...first,
       id: `case_${index}`,
     }));
-    const report = await runEvals(mixed, many);
+    const report = await runEvals(mixed, many, 'v1');
     // Nearest-rank p95 of 20 samples is the 19th value (100), not the maximum.
     expect(report.metrics.p95LatencyMs).toBe(100);
   });
@@ -151,11 +152,11 @@ describe('eval harness', () => {
     const advisory = cases.filter(
       (testCase) => testCase.severity === 'advisory',
     );
-    await expect(runEvals(goodModel, advisory)).rejects.toThrow(/blocking/);
+    await expect(runEvals(goodModel, advisory, 'v1')).rejects.toThrow(/blocking/);
   });
 
   it('blocks latency and cost regressions independently', async () => {
-    const baseline = await runEvals(goodModel, cases);
+    const baseline = await runEvals(goodModel, cases, 'v1');
     const slow = {
       ...baseline,
       metrics: {

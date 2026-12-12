@@ -27,7 +27,7 @@ const percentile = (values: number[], p: number): number => {
 export async function runEvals(
   model: ModelUnderTest,
   cases: EvalCase[],
-  datasetVersion = 'v1',
+  datasetVersion: string,
 ): Promise<EvalReport> {
   const results = [];
   for (const testCase of cases) {

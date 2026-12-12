@@ -45,17 +45,20 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Require the released commit on the default branch
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT: ${{ steps.commit.outputs.sha }}
         run: |
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor "$COMMIT" origin/main
+          # compare/<commit>...main: "ahead" or "identical" means main contains it.
+          status=$(gh api "repos/${{ github.repository }}/compare/$COMMIT...main" --jq .status)
+          echo "compare status: $status"
+          case "$status" in ahead|identical) ;; *) exit 1 ;; esac
       - name: Require a successful CI run for this commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT: ${{ steps.commit.outputs.sha }}
         run: |
-          runs=$(gh run list --workflow ci --commit "$COMMIT" --limit 1 --json conclusion --jq '.[0].conclusion')
-          echo "latest CI conclusion: $runs"
+          runs=$(gh run list --workflow ci --commit "$COMMIT" --event push --limit 1 --json conclusion --jq '.[0].conclusion')
+          echo "latest mainline CI conclusion: $runs"
           [ "$runs" = "success" ]
       - run: npm ci
       - run: npm run typecheck && npm run lint && npm test

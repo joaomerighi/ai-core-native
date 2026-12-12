@@ -54,7 +54,7 @@ through a trusted secret writer. Verify runtime access. Pass only numeric versio
 Set `release` as in `infra/terraform.tfvars.example` using real immutable references.
 Review the plan before applying. Never unset `release` after deployment: this plans
 service removal. Reject destructive plans. Keep the previous release inputs for rollback.
-Ingress is restricted and no public invocation is granted. The edge must support
+Ingress is restricted to load balancing and VPC-internal sources. The edge must support
 authenticated service invocation while preserving application bearer authentication.
 
 ## 6. Environment Variables

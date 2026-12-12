@@ -47,10 +47,10 @@ jobs:
           PROJECT_ID: ${{ vars.NEON_PREVIEW_PROJECT_ID }}
         run: |
           branch="pr-${{ github.event.pull_request.number }}"
-          if neon branches get "$branch" --project-id "$PROJECT_ID" >/dev/null 2>&1; then
-            neon branches delete "$branch" --project-id "$PROJECT_ID"
+          if neon branches delete "$branch" --project-id "$PROJECT_ID"; then
+            echo "Deleted $branch."
           else
-            echo "No preview branch to delete."
+            echo "Nothing deleted: the branch is absent or the API failed (see the error above)."
           fi
       - name: Create or reuse preview branch
         if: github.event.action != 'closed'
