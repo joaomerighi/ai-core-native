@@ -45,6 +45,7 @@ const ConfigSchema = z.object({
   JWT_AUDIENCE: z.string().min(1).optional(),
   DATABASE_URL: z.string().url().optional(),
   FEATURE_FLAGS: z.string().optional(),
+  METRICS_TOKEN: z.string().min(16).optional(),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

@@ -29,6 +29,7 @@ import {
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 import { newId } from './ids';
+import { metrics, routeLabel } from './metrics';
 import { admission, rateLimitMiddleware, type TakeQuota } from './rate-limit';
 import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
@@ -59,6 +60,31 @@ export function createApp({ store, config, quota }: AppDependencies) {
   );
 
   app.use('*', securityHeaders());
+  // RED metrics; route patterns keep the label cardinality bounded.
+  app.use(
+    '*',
+    createMiddleware<AppEnv>(async (c, next) => {
+      const started = performance.now();
+      try {
+        await next();
+      } finally {
+        const route = routeLabel(c.req.path);
+        metrics.inc('http_requests_total', {
+          method: c.req.method,
+          route,
+          status: String(c.res.status),
+        });
+        metrics.observe(
+          'http_request_duration_ms',
+          performance.now() - started,
+          {
+            method: c.req.method,
+            route,
+          },
+        );
+      }
+    }),
+  );
   app.use(
     '*',
     timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
@@ -69,6 +95,20 @@ export function createApp({ store, config, quota }: AppDependencies) {
   );
 
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
+
+  app.get('/metrics', (c) => {
+    if (config.NODE_ENV === 'production' && !config.METRICS_TOKEN) {
+      throw new ApiError('NOT_FOUND', 'Route not found.');
+    }
+    if (
+      config.METRICS_TOKEN &&
+      c.req.header('authorization') !== `Bearer ${config.METRICS_TOKEN}`
+    ) {
+      throw new ApiError('UNAUTHENTICATED', 'A metrics token is required.');
+    }
+    c.header('content-type', 'text/plain; version=0.0.4; charset=utf-8');
+    return c.body(metrics.render());
+  });
 
   app.use(
     '/v1/*',
