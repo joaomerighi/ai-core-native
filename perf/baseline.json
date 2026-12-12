@@ -1,0 +1,8 @@
+{
+  "label": "in-memory API, 1000 requests, concurrency 20",
+  "measuredAt": "2026-12-12",
+  "p50": 8,
+  "p95": 12,
+  "p99": 25,
+  "tolerance": 3
+}
