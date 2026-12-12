@@ -19,8 +19,7 @@
 | 11 | Registrar lock for the domain | N/A NOW | No domain yet. Do it at purchase. |
 | 12 | Secret scanning in the repo | PARTIAL | Local secretlint runs in CI and pre-commit. GitHub secret scanning is disabled and needs GitHub Advanced Security on a private repo. |
 | 13 | Protect the main branch | BLOCKED | GitHub returned 403: branch protection/rulesets need GitHub Pro or a public repository (currently private). Decide: upgrade, go public, or accept the risk with review discipline. |
-| 14 | Alerts for outdated packages | DONE | Vulnerability alerts and automated security fixes enabled on 2026-12-12; `.github/dependabot.yml` covers npm, Actions and Docker; `npm audit` runs in CI. |
-| 15 | Each teammate their own login | POLICY | No teammates yet. Rule recorded in `credentials-inventory.md`. |
+| 14 | Alerts for outdated packages | DONE | Vulnerability alerts and automated security fixes enabled on 2026-12-12; `.github/dependabot.yml` covers npm, Actions and Docker; `npm audit` runs in CI. || 15 | Each teammate their own login | POLICY | No teammates yet. Rule recorded in `credentials-inventory.md`. |
 | 16 | Remove access the day someone leaves | POLICY | Offboarding steps recorded in `credentials-inventory.md`. |
 | 17 | Alert when signups spike | PENDING | Needs production monitoring (Phase 10, GCP). Add a sign-up metric and threshold alert. |
 | 18 | One list of every key | DONE | `docs/security/credentials-inventory.md` (no values). |
@@ -32,3 +31,15 @@
    length, CAPTCHA, session lifetime, allowed origins).
 2. GitHub plan: item 13 (branch protection requires Pro or a public repo).
 3. Launch items: domain lock (11), payment fraud checks (10), signup alert (17).
+
+## Dependabot triage (2026-12-12)
+
+Enabling alerts surfaced four open alerts on the default branch (`lodash` x2,
+`@faker-js/faker`, `uuid`). They are development-only, pulled through
+`@stoplight/prism-cli` (mock server) and its `postman-collection` chain; the
+runtime image installs with `npm ci --omit=dev`, so none ships to production.
+The direct `lodash` and `faker` versions in this branch's lockfile are already
+above the vulnerable ranges; the rest come from the older `main` lockfile and
+will be re-evaluated by Dependabot (the suggested fix is a Prism downgrade,
+which must be validated against `contracts:lint`/`contracts:mock` before
+accepting). No production exposure; tracked, not silently waived.
