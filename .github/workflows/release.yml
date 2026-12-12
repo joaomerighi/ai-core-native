@@ -1,7 +1,8 @@
 name: release
 
-# Builds the tested image in CI, pushes it to GHCR, signs the immutable digest
-# and attests the SBOM. Deployment consumes only that digest (Phase 09.2).
+# Builds the tested image in CI, pushes it to GHCR, then signs the immutable
+# digest and attests the SBOM in a separate job that never runs npm code.
+# Deployment consumes only that digest (Phase 09.2).
 on:
   workflow_dispatch:
     inputs:
@@ -20,11 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    # Protection rules (required reviewers) are configured on the environment.
-    environment: release
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: write
@@ -72,6 +71,46 @@ jobs:
         run: docker buildx imagetools inspect "$IMAGE@$DIGEST" >/dev/null
       - name: Generate the SBOM
         run: npm run sbom
+      - name: Record the release reference
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          jq -n --arg image "$IMAGE" --arg digest "$DIGEST" \
+            --arg commit "$COMMIT" --arg ref "$REF" \
+            '{image:$image, digest:$digest, commit:$commit, ref:$ref}' > release.json
+          echo "Built: \`$IMAGE@$DIGEST\` (commit $COMMIT)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata
+          path: |
+            release.json
+            sbom.cdx.json
+          retention-days: 90
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Required reviewers are configured on this environment in the repository.
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Install cosign
         working-directory: ${{ runner.temp }}
         run: |
@@ -83,11 +122,12 @@ jobs:
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
+          image=$(jq -r .image release.json)
+          digest=$(jq -r .digest release.json)
+          ref="$image@$digest"
           cosign signing-config create --out "$RUNNER_TEMP/signing-config.json"
-          ref="$IMAGE@$DIGEST"
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
             --signing-config "$RUNNER_TEMP/signing-config.json" "$ref"
           cosign attest --yes --key env://COSIGN_PRIVATE_KEY \
@@ -96,20 +136,4 @@ jobs:
           cosign verify --key infra/cosign.pub --insecure-ignore-tlog=true "$ref" >/dev/null
           cosign verify-attestation --key infra/cosign.pub --type cyclonedx \
             --insecure-ignore-tlog=true "$ref" >/dev/null
-      - name: Record the release reference
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-          COMMIT: ${{ steps.commit.outputs.sha }}
-          REF: ${{ github.ref }}
-        run: |
-          jq -n --arg image "$IMAGE" --arg digest "$DIGEST" \
-            --arg commit "$COMMIT" --arg ref "$REF" \
-            '{image:$image, digest:$digest, commit:$commit, ref:$ref}' > release.json
-          echo "Release: \`$IMAGE@$DIGEST\` (commit $COMMIT)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-metadata
-          path: |
-            release.json
-            sbom.cdx.json
-          retention-days: 90
+          echo "Signed: \`$ref\`" >> "$GITHUB_STEP_SUMMARY"
