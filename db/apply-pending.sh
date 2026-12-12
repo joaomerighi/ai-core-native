@@ -25,16 +25,22 @@ else
   exit 1
 fi
 
-# One writer at a time; released when the session ends.
-"${PSQL[@]}" -tAc "select pg_advisory_lock(hashtext('core-ai-native:migrations'))" >/dev/null
-pending=0
+pending_files=()
 for f in "$ROOT"/db/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   version=$(basename "$f" | cut -c1-4)
-  if grep -qx "$version" <<<"$applied"; then continue; fi
-  echo "applying $version"
-  "${PSQL[@]}" -f "$f" >/dev/null
-  pending=$((pending + 1))
+  grep -qx "$version" <<<"$applied" || pending_files+=("$f")
 done
+
+# One session holds the advisory lock while every pending file runs.
+if [ ${#pending_files[@]} -gt 0 ]; then
+  for f in "${pending_files[@]}"; do echo "applying $(basename "$f" | cut -c1-4)"; done
+  {
+    echo "SELECT pg_advisory_lock(hashtext('core-ai-native:migrations'));"
+    for f in "${pending_files[@]}"; do echo "\\i '$f'"; done
+    echo "SELECT pg_advisory_unlock(hashtext('core-ai-native:migrations'));"
+  } | "${PSQL[@]}" >/dev/null
+fi
+pending=${#pending_files[@]}
 
 for version in $applied; do
   found=$(compgen -G "$ROOT/db/migrations/${version}_*.sql" || true)
