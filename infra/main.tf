@@ -7,6 +7,7 @@ locals {
       "iam.googleapis.com",
     ],
     var.edge_enabled ? ["compute.googleapis.com"] : [],
+    var.monitoring_enabled ? ["monitoring.googleapis.com", "billingbudgets.googleapis.com"] : [],
   )
 }
 

@@ -60,6 +60,46 @@ variable "feature_flags" {
   description = "Comma-separated allowlisted flags (validated by the API at startup)."
 }
 
+variable "monitoring_enabled" {
+  type        = bool
+  default     = false
+  description = "Create Cloud Monitoring alerts, the uptime check and the budget."
+}
+
+variable "alert_email" {
+  type        = string
+  default     = null
+  description = "On-call email for Monitoring notifications."
+  validation {
+    condition = !var.monitoring_enabled || (
+      var.alert_email != null &&
+      can(regex("^[^@ ]+@[^@ ]+\\.[a-z]{2,}$", var.alert_email))
+    )
+    error_message = "alert_email must be a valid email when monitoring_enabled is true."
+  }
+}
+
+variable "billing_account" {
+  type        = string
+  default     = null
+  description = "Billing account ID for the budget, e.g. XXXXXX-XXXXXX-XXXXXX."
+  validation {
+    condition = var.billing_account == null || can(regex(
+      "^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$", var.billing_account
+    ))
+    error_message = "billing_account must look like XXXXXX-XXXXXX-XXXXXX."
+  }
+}
+
+variable "monthly_budget_usd" {
+  type    = number
+  default = 100
+  validation {
+    condition     = var.monthly_budget_usd > 0 && var.monthly_budget_usd <= 1000000
+    error_message = "monthly_budget_usd must be positive and below one million."
+  }
+}
+
 variable "edge_enabled" {
   type        = bool
   default     = false
