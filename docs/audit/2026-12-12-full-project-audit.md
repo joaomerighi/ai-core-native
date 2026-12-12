@@ -33,7 +33,7 @@
 | 4 | Docs claimed environment reviewers configured (Consistency 2, Security 1) | **CORRECTED**: docs now say the owner must configure them. Key exposure remains OPEN until then. |
 | 5 | Edge cannot invoke Cloud Run (Infra 1) | **FIXED**: `run.invoker` for `allUsers` only with LB-restricted ingress, application auth retained. |
 | 6 | API enablement not a dependency of edge/monitoring (Infra 2) | **FIXED**: explicit `depends_on` on the affected resources. |
-| 7 | Enrollment lifecycle advisory; cancelled enrollment resurrects (DB 1, Red Team 5) | **FIXED locally** in `0024` with RLS lifecycle tests. **Not applied to Neon yet** (needs the owner's go-ahead). |
+| 7 | Enrollment lifecycle advisory; cancelled enrollment resurrects (DB 1, Red Team 5) | **FIXED locally** in `0024` with RLS lifecycle tests. **Applied to the production Neon branch on 2026-12-12** after the owner's authorization (verified at version 0024). |
 | 8 | Outbox events unconstrained; forged events are relayed (DB 2, Red Team 3) | **DEFERRED** (owner: maintainer; target: 08.5 / before any downstream consumer). Consumers must validate the event contract and aggregate ids; residual documented. |
 | 9 | RLS does not bound a compromised runtime (audit/idempotency forging) (Red Team 3) | **DEFERRED** with the same owner and target; RLS is a mistake boundary, not an RCE boundary. |
 | 10 | Progress percent under-reports by one (Contracts 1) | **FIXED**: integer math, property test, prototype updated. |
@@ -60,7 +60,7 @@
   unknown outcome with idempotent retry, historical audit header dates.
 - **Owner actions:** GitHub Pro for branch protection, required reviewers on the
   `release`/`preview` environments, Clerk dashboard verification, and the
-  decision to apply `0024` to Neon.
+  (resolved: `0024` was applied to Neon on 2026-12-12).
 
 ## Verification after Wave 1 fixes
 

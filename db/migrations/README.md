@@ -45,6 +45,7 @@ from `0002` onward follows the convention above.
 | 0021      | 07.3        | Definer search_path, self-approval, state machine          | ACCESS EXCLUSIVE                        | Forward fix    |
 | 0022      | 07.3        | Audit/outbox visibility and enrollment constraints         | Policy updates                          | Forward fix    |
 | 0023      | 08.3        | API role, JIT function, shared quotas, active assignments  | Policy and grant updates; 3s lock limit | Forward fix    |
+| 0024      | 07.3        | Enrollment lifecycle matrix and relay retry grants         | Trigger replacement; short              | Forward fix    |
 
 0023 requires PostgreSQL 16+ and role creation rights. Check for a preexisting
 cluster-wide `core_api` or `core_relay` role first. The migration intentionally stops on a collision.
