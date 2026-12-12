@@ -60,6 +60,7 @@ const app = createApp({
   config: loadConfig({
     AUTH_MODE: 'dev',
     RATE_LIMIT_READS: '10000000',
+    RATE_LIMIT_PREAUTH: '10000000',
     RATE_LIMIT_WRITES: '10000000',
   }),
 });
@@ -184,20 +185,20 @@ try {
 
   // Committed baseline: catches real regressions without chasing CI jitter.
   const baselineFile = new URL('./baseline.json', import.meta.url);
-  if (existsSync(baselineFile)) {
-    const expected = JSON.parse(readFileSync(baselineFile, 'utf8')) as {
-      p50: number;
-      p95: number;
-      p99: number;
-      tolerance: number;
-    };
-    for (const key of ['p50', 'p95', 'p99'] as const) {
-      const ceiling = expected[key] * expected.tolerance;
-      assert.ok(
-        baseline[key] < ceiling,
-        `${key} ${baseline[key].toFixed(1)}ms regressed past ${ceiling.toFixed(1)}ms (baseline ${expected[key]}ms x${expected.tolerance})`,
-      );
-    }
+  // Fail closed: a missing baseline must not silently disable the gate.
+  assert.ok(existsSync(baselineFile), 'perf/baseline.json is required');
+  const expected = JSON.parse(readFileSync(baselineFile, 'utf8')) as {
+    p50: number;
+    p95: number;
+    p99: number;
+    tolerance: number;
+  };
+  for (const key of ['p50', 'p95', 'p99'] as const) {
+    const ceiling = expected[key] * expected.tolerance;
+    assert.ok(
+      baseline[key] < ceiling,
+      `${key} ${baseline[key].toFixed(1)}ms regressed past ${ceiling.toFixed(1)}ms (baseline ${expected[key]}ms x${expected.tolerance})`,
+    );
   }
 
   assert.deepEqual(
