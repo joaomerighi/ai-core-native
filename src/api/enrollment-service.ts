@@ -148,7 +148,9 @@ export async function readProgress(
     );
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    const isOwner = enrollment.studentId === input.user.userId;
     if (
+      !isOwner &&
       staff &&
       input.user.role !== 'admin' &&
       !(await tx.isCohortInstructor(enrollment.cohortId, input.user.userId))
