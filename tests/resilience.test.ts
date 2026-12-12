@@ -79,6 +79,28 @@ describe('resilience', () => {
     expect((await api.request('/healthz')).status).toBe(200);
   });
 
+  it('isolates the pre-auth budget per client address', async () => {
+    const api = createApp({
+      store: brokenStore,
+      config: loadConfig({ RATE_LIMIT_PREAUTH: '10' }),
+    });
+    const call = (ip: string) =>
+      api.request('/v1/enrollments', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': `198.51.100.7, ${ip}` },
+      });
+    expect((await call('203.0.113.1')).status).toBe(401);
+    expect((await call('203.0.113.1')).status).toBe(429);
+    expect((await call('203.0.113.2')).status).toBe(401);
+    expect(
+      (
+        await api.request('/healthz', {
+          headers: { 'x-forwarded-for': '203.0.113.1' },
+        })
+      ).status,
+    ).toBe(200);
+  });
+
   it('includes stalled body reads in the request deadline', async () => {
     const api = createApp({
       store: brokenStore,
