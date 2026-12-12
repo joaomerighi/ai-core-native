@@ -78,6 +78,24 @@ describe('ProgressPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('includes the request reference in an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: { message: 'Server broke' } }), {
+            status: 500,
+            headers: { 'x-request-id': 'req_01JABCDEFGHJKMNPQRSTVWXYZ9' },
+          }),
+        ),
+      ),
+    );
+    render(<ProgressPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'req_01JABCDEFGHJKMNPQRSTVWXYZ9',
+    );
+  });
+
   it('shows the error and recovers on retry', async () => {
     const fetchMock = vi
       .fn()

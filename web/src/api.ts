@@ -9,6 +9,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -44,6 +45,7 @@ export async function fetchProgress(
     throw new ApiError(
       response.status,
       body?.error?.message ?? `Request failed (${response.status}).`,
+      response.headers.get('x-request-id') ?? undefined,
     );
   }
   return body as ProgressResponse;
