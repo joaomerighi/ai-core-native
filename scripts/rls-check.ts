@@ -219,6 +219,29 @@ try {
   );
   pass('A cannot resurrect a cancelled enrollment');
 
+  await expectError(
+    () =>
+      asUser(A, async (client) => {
+        const id = newId('enr');
+        await client.query(
+          `INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
+           VALUES ($1, $2, $3, $4, 'Active')`,
+          [id, A, newCohort, VERSION],
+        );
+        const first = await client.query(
+          "UPDATE enrollments SET state = 'Expired' WHERE id = $1",
+          [id],
+        );
+        assert.equal(first.rowCount, 1);
+        await client.query(
+          "UPDATE enrollments SET state = 'Cancelled' WHERE id = $1",
+          [id],
+        );
+      }),
+    /terminal/,
+  );
+  pass('Expired is reachable and terminal');
+
   const assignedSeesA = await asUser(INSTRUCTOR_ASSIGNED, async (client) => {
     const result = await client.query<{ count: number }>(
       'SELECT count(*)::int AS count FROM enrollments WHERE student_id = $1',

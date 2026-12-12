@@ -14,8 +14,11 @@ CREATE OR REPLACE FUNCTION enforce_enrollment_state() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF NEW.state = OLD.state THEN RETURN NEW; END IF;
-  IF OLD.state IN ('Completed', 'Cancelled') THEN
+  IF OLD.state IN ('Completed', 'Cancelled', 'Expired') THEN
     RAISE EXCEPTION 'a terminal enrollment cannot change state' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.state = 'Expired' THEN
+    RETURN NEW;
   END IF;
   IF OLD.state = 'Active' AND NEW.state = 'AwaitingCertification' THEN
     IF NOT gates_complete(NEW.id) THEN
