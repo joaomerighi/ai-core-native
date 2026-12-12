@@ -4,5 +4,5 @@
   "p50": 8,
   "p95": 12,
   "p99": 25,
-  "tolerance": 3
+  "tolerance": 5
 }

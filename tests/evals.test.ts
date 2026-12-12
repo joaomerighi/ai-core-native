@@ -152,7 +152,9 @@ describe('eval harness', () => {
     const advisory = cases.filter(
       (testCase) => testCase.severity === 'advisory',
     );
-    await expect(runEvals(goodModel, advisory, 'v1')).rejects.toThrow(/blocking/);
+    await expect(runEvals(goodModel, advisory, 'v1')).rejects.toThrow(
+      /blocking/,
+    );
   });
 
   it('blocks latency and cost regressions independently', async () => {

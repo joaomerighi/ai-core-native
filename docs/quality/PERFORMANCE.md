@@ -14,9 +14,10 @@
    tolerance x3). Exceeding any ceiling fails CI.
 
 The baseline values come from three runs on 2026-12-12 (p50 7.6-7.8, p95
-11.7-11.9, p99 23-25 ms). CI runners vary, so the tolerance is intentionally
-wide; it catches order-of-magnitude regressions, not small noise. Tighten it once
-CI history exists.
+11.7-11.9, p99 23-25 ms). A hosted GitHub runner measured p95 41 ms for the same
+commit (about 3.5x this machine), so the tolerance is 5x: it catches
+order-of-magnitude regressions while shared runners stay green. The absolute
+200/400 ms caps still apply. Tighten it only with runner evidence.
 
 ## Rules
 
