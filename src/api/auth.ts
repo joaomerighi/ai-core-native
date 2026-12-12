@@ -98,7 +98,11 @@ export function authMiddleware(config: Config) {
       c.set('user', {
         userId: match[1] as UserId,
         role: (match[2] as Role | undefined) ?? 'student',
-        scopes: toScopes(match[3]?.split(',') ?? [], FIRST_PARTY_SCOPES),
+        // An explicit dev scope list fails closed; only an absent one defaults.
+        scopes:
+          match[3] === undefined
+            ? [...FIRST_PARTY_SCOPES]
+            : toScopes(match[3].split(','), []),
       });
       await next();
       return;

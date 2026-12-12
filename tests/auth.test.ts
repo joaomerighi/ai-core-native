@@ -44,6 +44,11 @@ describe('dev auth token', () => {
     expect(body.scopes).toEqual(['course:read', 'enrollment:write']);
   });
 
+  it('fails closed on an explicit dev scope list with no known scope', async () => {
+    const { body } = await run(`dev:${UID}:student:unknown:scope`);
+    expect(body.scopes).toEqual([]);
+  });
+
   it.each([
     ['short id', 'dev:usr_01JABCDEFGHJKMNPQRSTVWXYZ'],
     ['long id', 'dev:usr_01JABCDEFGHJKMNPQRSTVWXYZ12'],
