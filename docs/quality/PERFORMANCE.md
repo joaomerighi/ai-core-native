@@ -11,7 +11,7 @@
    and recovery afterwards.
 4. Absolute limits: p95 < 200 ms, p99 < 400 ms.
 5. Regression gate: the committed `perf/baseline.json` (p50 8, p95 12, p99 25 ms,
-   tolerance x3). Exceeding any ceiling fails CI.
+   tolerance x5). Exceeding any ceiling fails CI.
 
 The baseline values come from three runs on 2026-12-12 (p50 7.6-7.8, p95
 11.7-11.9, p99 23-25 ms). A hosted GitHub runner measured p95 41 ms for the same

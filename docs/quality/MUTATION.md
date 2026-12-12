@@ -10,8 +10,8 @@
 |---|---|---|---|
 | feature-flags.ts | 100% | 0 | 0 |
 | progress.ts | 100% | 0 | 0 |
-| auth.ts | 56.86% | 16 | 50 |
-| **Total** | **63.93%** (87.97% of covered) | 16 | 50 |
+| auth.ts | 58.71% | 15 | 49 |
+| **Total** | **65.41%** (88.97% of covered) | 15 | 49 |
 
 The uncovered `auth.ts` mutants are the Clerk middleware and JWKS verification
 paths: they need a mocked Clerk session and a local JWKS server. The dev-token
