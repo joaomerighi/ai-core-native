@@ -26,9 +26,13 @@ export function ProgressPage() {
           setView({ status: 'empty' });
           return;
         }
+        const message =
+          error instanceof Error ? error.message : 'Unexpected error.';
+        const reference =
+          error instanceof ApiError ? error.requestId : undefined;
         setView({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Unexpected error.',
+          message: reference ? `${message} (reference: ${reference})` : message,
         });
       },
     );
