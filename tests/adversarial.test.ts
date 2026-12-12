@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
 import { loadConfig } from '../src/api/config';
 import { InMemoryStore } from '../src/api/in-memory-store';
+import type { UserId } from '../src/contracts/enrollment';
 
 const USERS = [
   'usr_01JABCDEFGHJKMNPQRSTVWXYZ1',
@@ -32,7 +33,7 @@ function setup() {
   for (const user of USERS) store.access.add(`${user}:${COURSE}`);
   store.enrollments.set(ENROLLMENT, {
     id: ENROLLMENT,
-    studentId: USERS[0],
+    studentId: USERS[0] as UserId,
     cohortId: COHORT,
     contentVersionId: VERSION,
     state: 'Active',
