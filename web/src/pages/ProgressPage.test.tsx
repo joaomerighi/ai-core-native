@@ -81,14 +81,14 @@ describe('ProgressPage', () => {
   it('includes the request reference in an error', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          new Response(JSON.stringify({ error: { message: 'Server broke' } }), {
-            status: 500,
-            headers: { 'x-request-id': 'req_01JABCDEFGHJKMNPQRSTVWXYZ9' },
-          }),
-        ),
-      ),
+      vi.fn(async () => ({
+        ok: false,
+        status: 500,
+        headers: new Headers({
+          'x-request-id': 'req_01JABCDEFGHJKMNPQRSTVWXYZ9',
+        }),
+        json: async () => ({ error: { message: 'Server broke' } }),
+      })),
     );
     render(<ProgressPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
