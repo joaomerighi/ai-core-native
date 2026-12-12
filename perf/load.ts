@@ -167,7 +167,11 @@ try {
 
   const recovery = await get(`/v1/enrollments/${ENROLLMENT}/progress`);
 
-  assert.deepEqual(baseline.statuses, { 200: 1000 }, 'baseline must be all 200');
+  assert.deepEqual(
+    baseline.statuses,
+    { 200: 1000 },
+    'baseline must be all 200',
+  );
   assert.equal(baseline.bodyFailures, 0, 'baseline body must be correct');
   assert.ok(
     baseline.p95 < 200,
