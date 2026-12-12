@@ -23,7 +23,7 @@ const counters = new Map<string, Counter>();
 const histograms = new Map<string, Histogram>();
 const gauges = new Map<string, Gauge>();
 
-const escape = (value: string) =>
+const escapeLabel = (value: string) =>
   value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
 /** Collapses opaque identifiers so metric labels stay bounded. */
@@ -38,7 +38,7 @@ export function routeLabel(path: string): string {
 const labelsOf = (labels: Record<string, string>) =>
   Object.keys(labels)
     .sort()
-    .map((key) => `${key}="${escape(labels[key] ?? '')}"`)
+    .map((key) => `${key}="${escapeLabel(labels[key] ?? '')}"`)
     .join(',');
 const keyOf = (name: string, labels: string) => `${name}|${labels}`;
 const series = (labels: string) => (labels ? `{${labels}}` : '');
