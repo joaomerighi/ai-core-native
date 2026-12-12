@@ -256,13 +256,26 @@ describe('enrollment API', () => {
     expect(res.status).toBe(404);
   });
 
-  it('hides staff reads until cohort assignment exists', async () => {
+  it('lets an assigned instructor read progress and hides other cohorts', async () => {
     const { app, store } = setup();
     seedEnrollment(store);
-    const res = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
-      headers: auth(INSTRUCTOR, 'instructor'),
+    const assigned = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/progress`,
+      { headers: auth(INSTRUCTOR, 'instructor') },
+    );
+    expect(assigned.status).toBe(200);
+
+    store.cohortInstructors.clear();
+    const unassigned = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/progress`,
+      { headers: auth(INSTRUCTOR, 'instructor') },
+    );
+    expect(unassigned.status).toBe(404);
+
+    const admin = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
+      headers: auth(ADMIN, 'admin'),
     });
-    expect(res.status).toBe(404);
+    expect(admin.status).toBe(200);
   });
 
   it('returns 404 for an unknown enrollment', async () => {

@@ -138,11 +138,23 @@ export async function readProgress(
   input: ReadProgressInput,
 ): Promise<ReadProgressResult> {
   return store.withTransaction(async (tx) => {
-    // v1: only the owner can read. Staff access needs cohort assignment first.
-    const ownerFilter = input.user.userId;
-    const enrollment = await tx.findEnrollment(input.enrollmentId, ownerFilter);
+    // The database enforces owner or staff scope; the explicit check keeps the
+    // in-memory double honest.
+    const staff =
+      input.user.role === 'instructor' || input.user.role === 'admin';
+    const enrollment = await tx.findEnrollment(
+      input.enrollmentId,
+      staff ? null : input.user.userId,
+    );
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    if (
+      staff &&
+      input.user.role !== 'admin' &&
+      !(await tx.isCohortInstructor(enrollment.cohortId, input.user.userId))
+    ) {
+      throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    }
 
     const snapshot = await tx.readProgress(enrollment.id);
     const body = ProgressResponse.parse({

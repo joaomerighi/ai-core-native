@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { clerkScopes, FIRST_PARTY_SCOPES, toScopes } from '../src/api/auth';
 import { FEATURE_FLAGS, parseFlags } from '../src/api/feature-flags';
 import { ERROR_STATUS } from '../src/contracts/enrollment';
+import { progressPercent } from '../src/domain/progress';
 
 describe('properties', () => {
   it('never returns a scope outside the first-party registry', () => {
@@ -53,6 +54,23 @@ describe('properties', () => {
             );
         }
       }),
+    );
+  });
+
+  it('floors exactly like integer math', () => {
+    expect(progressPercent(29, 100)).toBe(29);
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 500 }),
+        fc.integer({ min: 1, max: 500 }),
+        (raw, mandatory) => {
+          const approved = Math.min(raw, mandatory);
+          return (
+            progressPercent(approved, mandatory) ===
+            Math.floor((approved * 100) / mandatory)
+          );
+        },
+      ),
     );
   });
 
