@@ -113,18 +113,22 @@ export const A2aAgentCard = z
     defaultInputModes: z.array(z.string()).min(1),
     defaultOutputModes: z.array(z.string()).min(1),
     skills: z.array(A2aSkill).min(1),
+    // A2A v1.0 SecurityScheme is a oneof keyed by the scheme arm.
     securitySchemes: z.record(
       z.string(),
       z
         .object({
-          type: z.literal('oauth2'),
-          flows: z
+          oauth2SecurityScheme: z
             .object({
-              authorizationCode: z
+              flows: z
                 .object({
-                  authorizationUrl: z.string().url(),
-                  tokenUrl: z.string().url(),
-                  scopes: z.record(z.string(), z.string()),
+                  authorizationCode: z
+                    .object({
+                      authorizationUrl: z.string().url(),
+                      tokenUrl: z.string().url(),
+                      scopes: z.record(z.string(), z.string()),
+                    })
+                    .strict(),
                 })
                 .strict(),
             })
@@ -166,12 +170,13 @@ export function buildAgentCard(): A2aAgentCard {
     })),
     securitySchemes: {
       oauth2: {
-        type: 'oauth2',
-        flows: {
-          authorizationCode: {
-            authorizationUrl: 'https://auth.example/authorize',
-            tokenUrl: 'https://auth.example/token',
-            scopes: SCOPE_DESCRIPTIONS,
+        oauth2SecurityScheme: {
+          flows: {
+            authorizationCode: {
+              authorizationUrl: 'https://auth.example/authorize',
+              tokenUrl: 'https://auth.example/token',
+              scopes: SCOPE_DESCRIPTIONS,
+            },
           },
         },
       },

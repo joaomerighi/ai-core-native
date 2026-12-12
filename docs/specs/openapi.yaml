@@ -58,14 +58,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [id, enrollmentId, missionId, version, submittedAt]
-                properties:
-                  id: { type: string, pattern: '^evd_' }
-                  enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
-                  missionId: { type: string }
-                  version: { type: integer, minimum: 1 }
-                  submittedAt: { type: string, format: date-time }
-        '200': { description: Idempotent replay. }
+                $ref: '#/components/schemas/EvidenceSubmitted'
+        '200':
+          description: Idempotent replay of the stored response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceSubmitted'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -99,7 +98,7 @@ paths:
               required: [verdict, assessorType, rubricVersion, rationale]
               properties:
                 verdict: { type: string, enum: [Approved, Rejected] }
-                assessorType: { type: string, enum: [human, automated] }
+                assessorType: { type: string, enum: [human] }
                 rubricVersion: { type: string, minLength: 1, maxLength: 50 }
                 rationale: { type: string, minLength: 20, maxLength: 2000 }
       responses:
@@ -109,14 +108,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [id, evidenceId, verdict, assessorType, createdAt]
-                properties:
-                  id: { type: string, pattern: '^asm_' }
-                  evidenceId: { type: string }
-                  verdict: { type: string, enum: [Approved, Rejected] }
-                  assessorType: { type: string, enum: [human, automated] }
-                  createdAt: { type: string, format: date-time }
-        '200': { description: Idempotent replay. }
+                $ref: '#/components/schemas/AssessmentRecorded'
+        '200':
+          description: Idempotent replay of the stored response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentRecorded'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/EnrollmentNotFound' }
@@ -160,14 +158,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [enrollmentId, missionId, state, verifiedAt, certificateId]
-                properties:
-                  enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
-                  missionId: { type: string }
-                  state: { type: string, enum: [Approved] }
-                  verifiedAt: { type: string, format: date-time }
-                  certificateId: { type: [string, 'null'] }
-        '200': { description: Idempotent replay. }
+                $ref: '#/components/schemas/GateApproved'
+        '200':
+          description: Idempotent replay of the stored response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateApproved'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/EnrollmentNotFound' }
@@ -358,6 +355,33 @@ components:
         type: string
 
   schemas:
+    EvidenceSubmitted:
+      type: object
+      required: [id, enrollmentId, missionId, version, submittedAt]
+      properties:
+        id: { type: string, pattern: '^evd_' }
+        enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+        missionId: { type: string }
+        version: { type: integer, minimum: 1 }
+        submittedAt: { type: string, format: date-time }
+    AssessmentRecorded:
+      type: object
+      required: [id, evidenceId, verdict, assessorType, createdAt]
+      properties:
+        id: { type: string, pattern: '^asm_' }
+        evidenceId: { type: string }
+        verdict: { type: string, enum: [Approved, Rejected] }
+        assessorType: { type: string, enum: [human] }
+        createdAt: { type: string, format: date-time }
+    GateApproved:
+      type: object
+      required: [enrollmentId, missionId, state, verifiedAt, certificateId]
+      properties:
+        enrollmentId: { $ref: '#/components/schemas/EnrollmentId' }
+        missionId: { type: string }
+        state: { type: string, enum: [Approved] }
+        verifiedAt: { type: string, format: date-time }
+        certificateId: { type: [string, 'null'] }
     CohortId:
       type: string
       description: Prefixed ULID identifying a cohort.

@@ -138,6 +138,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EvidenceSubmitted: {
+            id: string;
+            enrollmentId: components["schemas"]["EnrollmentId"];
+            missionId: string;
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        AssessmentRecorded: {
+            id: string;
+            evidenceId: string;
+            /** @enum {string} */
+            verdict: "Approved" | "Rejected";
+            /** @enum {string} */
+            assessorType: "human";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GateApproved: {
+            enrollmentId: components["schemas"]["EnrollmentId"];
+            missionId: string;
+            /** @enum {string} */
+            state: "Approved";
+            /** Format: date-time */
+            verifiedAt: string;
+            certificateId: string | null;
+        };
         /**
          * @description Prefixed ULID identifying a cohort.
          * @example coh_01JABCDEFGHJKMNPQRSTVWXYZ0
@@ -412,12 +439,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["EvidenceSubmitted"];
+                };
             };
             /** @description Evidence submitted. */
             201: {
@@ -425,14 +454,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        id: string;
-                        enrollmentId: components["schemas"]["EnrollmentId"];
-                        missionId: string;
-                        version: number;
-                        /** Format: date-time */
-                        submittedAt: string;
-                    };
+                    "application/json": components["schemas"]["EvidenceSubmitted"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -467,19 +489,21 @@ export interface operations {
                     /** @enum {string} */
                     verdict: "Approved" | "Rejected";
                     /** @enum {string} */
-                    assessorType: "human" | "automated";
+                    assessorType: "human";
                     rubricVersion: string;
                     rationale: string;
                 };
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AssessmentRecorded"];
+                };
             };
             /** @description Assessment recorded. */
             201: {
@@ -487,16 +511,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        id: string;
-                        evidenceId: string;
-                        /** @enum {string} */
-                        verdict: "Approved" | "Rejected";
-                        /** @enum {string} */
-                        assessorType: "human" | "automated";
-                        /** Format: date-time */
-                        createdAt: string;
-                    };
+                    "application/json": components["schemas"]["AssessmentRecorded"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -533,12 +548,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GateApproved"];
+                };
             };
             /** @description Gate approved. */
             201: {
@@ -546,15 +563,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        enrollmentId: components["schemas"]["EnrollmentId"];
-                        missionId: string;
-                        /** @enum {string} */
-                        state: "Approved";
-                        /** Format: date-time */
-                        verifiedAt: string;
-                        certificateId: string | null;
-                    };
+                    "application/json": components["schemas"]["GateApproved"];
                 };
             };
             401: components["responses"]["Unauthorized"];

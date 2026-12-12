@@ -158,7 +158,7 @@ export function buildMcpManifest() {
     description: tool.description,
     capability: tool.capability,
     scopes: [...tool.scopes],
-    inputSchema: z.toJSONSchema(tool.input),
+    inputSchema: z.toJSONSchema(tool.input, { io: 'input' }),
     outputSchema: z.toJSONSchema(tool.output),
   }));
 }
