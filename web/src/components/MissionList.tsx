@@ -1,14 +1,13 @@
 import type { GateState, MissionProgress } from '../api';
+import { GateBadge } from './Feedback';
 
-const GATE_LABEL: Record<GateState, string> = {
-  Locked: 'Locked',
-  Available: 'Available',
-  UnderVerification: 'Under review',
-  Approved: 'Approved',
-  Failed: 'Needs revision',
-};
-
-export function MissionList({ missions }: { missions: MissionProgress[] }) {
+export function MissionList({
+  missions,
+  hrefFor,
+}: {
+  missions: MissionProgress[];
+  hrefFor?: ((missionId: string) => string) | undefined;
+}) {
   if (missions.length === 0) {
     return (
       <section aria-labelledby="missions-heading">
@@ -26,11 +25,14 @@ export function MissionList({ missions }: { missions: MissionProgress[] }) {
             <span className="mission__code">
               T{mission.tier} · {mission.code}
             </span>
-            <span className="mission__title">{mission.title}</span>
-            <span className="badge" data-state={mission.gateState}>
-              <span className="badge__dot" aria-hidden="true" />
-              {GATE_LABEL[mission.gateState]}
+            <span className="mission__title">
+              {hrefFor ? (
+                <a href={hrefFor(mission.missionId)}>{mission.title}</a>
+              ) : (
+                mission.title
+              )}
             </span>
+            <GateBadge state={mission.gateState as GateState} />
           </li>
         ))}
       </ol>

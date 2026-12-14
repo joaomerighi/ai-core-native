@@ -68,7 +68,8 @@ formacao-ai-native/
 ├── infra/              # Terraform: bootstrap, optional release and edge
 ├── prototypes/
 │   └── enrollment/{index.html,styles.css}
-├── web/                 # student UI (React + Vite, own lockfile)
+├── web/                 # student and staff UI (React + Vite, own lockfile)
+│   └── src/{App.tsx,api.ts,auth.ts,router.ts,hooks.ts,pages/,components/}
 ├── scripts/
 │   ├── build-css-tokens.mjs
 │   ├── build-agent-card.ts

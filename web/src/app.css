@@ -304,3 +304,201 @@ h2 {
     transition: none;
   }
 }
+
+/* Navigation and dev identity */
+.topbar nav {
+  margin-left: auto;
+}
+.nav {
+  display: flex;
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nav a {
+  color: var(--color-link);
+  text-decoration: none;
+  font-weight: var(--font-weight-medium);
+}
+.nav a:hover {
+  text-decoration: underline;
+}
+.devbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px dashed var(--color-border-subtle);
+  background: var(--color-bg-elevated);
+  font-size: var(--font-size-sm);
+}
+.devbar__tag {
+  align-self: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-fg);
+  font-weight: var(--font-weight-semibold);
+}
+.devbar__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+}
+.devbar input,
+.devbar select {
+  min-width: 18rem;
+}
+.devbar__error {
+  color: var(--color-danger-bg);
+}
+
+/* Forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.field label {
+  font-weight: var(--font-weight-medium);
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-link);
+}
+textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+.field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.field__error {
+  margin: 0;
+  color: var(--color-danger-bg);
+  font-size: var(--font-size-sm);
+}
+.button--small {
+  margin-top: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+.button--ghost {
+  background: transparent;
+  color: var(--color-action-ghost-fg);
+  border-color: var(--color-border-control);
+}
+.button--ghost:hover {
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+}
+.button:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-fg);
+  cursor: not-allowed;
+}
+
+/* Feedback */
+.notice {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+}
+.notice--error {
+  border-color: var(--color-danger-bg);
+  background: color-mix(in srgb, var(--color-danger-bg) 18%, transparent);
+}
+.notice--success {
+  border-color: var(--color-success-bg);
+  background: color-mix(in srgb, var(--color-success-bg) 22%, transparent);
+}
+.notice--info {
+  border-color: var(--color-badge-info-bg);
+  background: color-mix(in srgb, var(--color-badge-info-bg) 18%, transparent);
+}
+.badge--state {
+  background: var(--color-badge-neutral-bg);
+  color: var(--color-badge-neutral-fg);
+}
+.badge--state[data-state="Active"],
+.badge--state[data-state="Completed"] {
+  background: var(--color-success-bg);
+  color: var(--color-success-fg);
+}
+.badge--state[data-state="Cancelled"],
+.badge--state[data-state="Expired"] {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-fg);
+}
+.badge--state[data-state="AwaitingCertification"] {
+  background: var(--color-badge-info-bg);
+  color: var(--color-badge-info-fg);
+}
+
+/* Layout helpers */
+.grid {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.crumbs {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.crumbs a {
+  color: var(--color-link);
+}
+.steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.table {
+  width: 100%;
+  margin-top: var(--space-4);
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.table thead th {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+}
+.table a {
+  color: var(--color-link);
+}
+code {
+  font-family: var(--font-family-mono);
+  font-size: 0.9em;
+  word-break: break-all;
+}
