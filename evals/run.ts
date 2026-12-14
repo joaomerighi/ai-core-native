@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import { assertNoRegression, type ModelUnderTest, runEvals } from './runner';
 import { EvalCase, EvalReport } from './types';
 
-const cases = readFileSync(new URL('./dataset.jsonl', import.meta.url), 'utf8')
+const datasetText = readFileSync(
+  new URL('./dataset.jsonl', import.meta.url),
+  'utf8',
+);
+const datasetVersion = `sha256:${createHash('sha256').update(datasetText).digest('hex').slice(0, 12)}`;
+const cases = datasetText
   .split('\n')
   .filter((line) => line.trim().length > 0)
   .map((line) => EvalCase.parse(JSON.parse(line)));
@@ -16,7 +22,8 @@ if (!baseUrl || !apiKey) {
   console.log(
     'SKIP: no AI provider configured (EVAL_MODEL_BASE_URL / EVAL_MODEL_API_KEY). The harness is ready.',
   );
-  process.exit(0);
+  // A skip is not a pass: wrappers must see a non-zero code.
+  process.exit(2);
 }
 
 const ChatResponse = z
@@ -62,7 +69,7 @@ const model: ModelUnderTest = {
   },
 };
 
-const report = await runEvals(model, cases);
+const report = await runEvals(model, cases, datasetVersion);
 console.log(JSON.stringify(report.metrics, null, 2));
 
 const reportsDir = new URL('./reports/', import.meta.url);

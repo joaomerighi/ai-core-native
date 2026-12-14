@@ -83,15 +83,16 @@
   ],
   "securitySchemes": {
     "oauth2": {
-      "type": "oauth2",
-      "flows": {
-        "authorizationCode": {
-          "authorizationUrl": "https://auth.example/authorize",
-          "tokenUrl": "https://auth.example/token",
-          "scopes": {
-            "course:read": "Read published course content",
-            "enrollment:read": "Read the user's own enrollment progress",
-            "evidence:draft": "Create an evidence draft"
+      "oauth2SecurityScheme": {
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://auth.example/authorize",
+            "tokenUrl": "https://auth.example/token",
+            "scopes": {
+              "course:read": "Read published course content",
+              "enrollment:read": "Read the user's own enrollment progress",
+              "evidence:draft": "Create an evidence draft"
+            }
           }
         }
       }

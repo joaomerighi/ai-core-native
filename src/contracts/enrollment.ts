@@ -64,6 +64,16 @@ export const EnrollmentResponse = z
   })
   .strict();
 
+export const CohortEnrollmentsResponse = z
+  .object({
+    items: z.array(EnrollmentResponse),
+    hasMore: z.boolean(),
+  })
+  .strict();
+export type CohortEnrollmentsResponse = z.infer<
+  typeof CohortEnrollmentsResponse
+>;
+
 export const TierProgress = z
   .object({
     tier: Tier,

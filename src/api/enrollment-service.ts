@@ -138,11 +138,25 @@ export async function readProgress(
   input: ReadProgressInput,
 ): Promise<ReadProgressResult> {
   return store.withTransaction(async (tx) => {
-    // v1: only the owner can read. Staff access needs cohort assignment first.
-    const ownerFilter = input.user.userId;
-    const enrollment = await tx.findEnrollment(input.enrollmentId, ownerFilter);
+    // The database enforces owner or staff scope; the explicit check keeps the
+    // in-memory double honest.
+    const staff =
+      input.user.role === 'instructor' || input.user.role === 'admin';
+    const enrollment = await tx.findEnrollment(
+      input.enrollmentId,
+      staff ? null : input.user.userId,
+    );
     if (!enrollment)
       throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    const isOwner = enrollment.studentId === input.user.userId;
+    if (
+      !isOwner &&
+      staff &&
+      input.user.role !== 'admin' &&
+      !(await tx.isCohortInstructor(enrollment.cohortId, input.user.userId))
+    ) {
+      throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
+    }
 
     const snapshot = await tx.readProgress(enrollment.id);
     const body = ProgressResponse.parse({
@@ -653,4 +667,23 @@ export async function issueCertificate(
     );
     return { status: 201, body };
   });
+}
+
+export interface ListCohortInput {
+  cohortId: string;
+  limit: number;
+}
+
+/** Staff-only roster; RLS restricts rows to the caller's cohort scope. */
+export async function listCohortEnrollments(
+  store: EnrollmentStore,
+  input: ListCohortInput,
+) {
+  const rows = await store.withTransaction((tx) =>
+    tx.listCohortEnrollments(input.cohortId, input.limit + 1),
+  );
+  return {
+    items: rows.slice(0, input.limit),
+    hasMore: rows.length > input.limit,
+  };
 }

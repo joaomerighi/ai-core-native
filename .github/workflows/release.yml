@@ -1,0 +1,160 @@
+name: release
+
+# Builds the tested image in CI, pushes it to GHCR, then signs the immutable
+# digest and attests the SBOM in a separate job that never runs npm code.
+# Deployment consumes only that digest (Phase 09.2).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit to release (branch or SHA)
+        required: true
+        default: main
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-api
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Resolve the released commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Require the released commit on the default branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+        run: |
+          # compare/<commit>...main: "ahead" or "identical" means main contains it.
+          status=$(gh api "repos/${{ github.repository }}/compare/$COMMIT...main" --jq .status)
+          echo "compare status: $status"
+          case "$status" in ahead|identical) ;; *) exit 1 ;; esac
+      - name: Require a successful CI run for this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+        run: |
+          runs=$(gh run list --workflow ci --commit "$COMMIT" --event push --limit 1 --json conclusion --jq '.[0].conclusion')
+          echo "latest mainline CI conclusion: $runs"
+          [ "$runs" = "success" ]
+      - run: npm ci
+      - run: npm run typecheck && npm run lint && npm test
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.commit.outputs.sha }}
+      - name: Verify the published digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: docker buildx imagetools inspect "$IMAGE@$DIGEST" >/dev/null
+      - name: Install Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLo trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Generate the SBOM from the final image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: trivy image --image-src remote --format cyclonedx --output sbom.cdx.json "$IMAGE@$DIGEST"
+      - name: Record the release reference
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COMMIT: ${{ steps.commit.outputs.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          jq -n --arg image "$IMAGE" --arg digest "$DIGEST" \
+            --arg commit "$COMMIT" --arg ref "$REF" \
+            '{image:$image, digest:$digest, commit:$commit, ref:$ref}' > release.json
+          echo "Built: \`$IMAGE@$DIGEST\` (commit $COMMIT)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-metadata
+          path: |
+            release.json
+            sbom.cdx.json
+          retention-days: 90
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Protection rules (required reviewers) are configured by the owner on the
+    # environment; the workflow only declares it.
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-metadata
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install cosign
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl -fsSLo cosign https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64
+          echo "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6  cosign" | sha256sum -c -
+          sudo install -m 755 cosign /usr/local/bin/cosign
+      - name: Sign the digest and attest the SBOM
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          image=$(jq -r .image release.json)
+          digest=$(jq -r .digest release.json)
+          ref="$image@$digest"
+          cosign signing-config create --out "$RUNNER_TEMP/signing-config.json"
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
+            --signing-config "$RUNNER_TEMP/signing-config.json" "$ref"
+          cosign attest --yes --key env://COSIGN_PRIVATE_KEY \
+            --predicate sbom.cdx.json --type cyclonedx \
+            --signing-config "$RUNNER_TEMP/signing-config.json" "$ref"
+          cosign verify --key infra/cosign.pub --insecure-ignore-tlog=true "$ref" >/dev/null
+          cosign verify-attestation --key infra/cosign.pub --type cyclonedx \
+            --insecure-ignore-tlog=true "$ref" >/dev/null
+          echo "Signed: \`$ref\`" >> "$GITHUB_STEP_SUMMARY"

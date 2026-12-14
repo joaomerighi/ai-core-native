@@ -7,6 +7,7 @@ import { highestRole, type Role } from '../contracts/roles';
 import type { Config } from './config';
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
+import { runWithUser } from './request-context';
 
 export type { Role };
 
@@ -32,7 +33,7 @@ export type AppEnv = {
 
 const USER_ID = /^usr_[0-9A-HJKMNP-TV-Z]{26}$/;
 const DEV_TOKEN =
-  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?(?::([a-z:,]+))?$/;
+  /^dev:(usr_[0-9A-HJKMNP-TV-Z]{26})(?::(student|instructor|admin))?(?::([a-z]+:[a-z:]+(?:,[a-z:]+)*))?$/;
 
 /**
  * Filters claim scopes to the registry.
@@ -48,6 +49,28 @@ export const toScopes = (
   );
   return filtered.length > 0 ? filtered : [...fallback];
 };
+
+export function clerkScopes(
+  claims: Record<string, unknown> | undefined,
+): Scope[] {
+  if (!claims) return [];
+  const scope = Object.hasOwn(claims, 'scope');
+  const scp = Object.hasOwn(claims, 'scp');
+  if (!scope && !scp) return [...FIRST_PARTY_SCOPES];
+  if (scope && scp) return [];
+  const raw = scope ? claims['scope'] : claims['scp'];
+  return explicitScopes(raw);
+}
+
+function explicitScopes(raw: unknown): Scope[] {
+  const values = typeof raw === 'string' ? raw.split(' ') : raw;
+  if (
+    !Array.isArray(values) ||
+    !values.every((s) => typeof s === 'string' && /^\S+$/.test(s))
+  )
+    return [];
+  return toScopes(values, []);
+}
 
 /**
  * v1 auth. `dev` mode accepts `dev:<user id>[:role]` for local tests.
@@ -75,7 +98,11 @@ export function authMiddleware(config: Config) {
       c.set('user', {
         userId: match[1] as UserId,
         role: (match[2] as Role | undefined) ?? 'student',
-        scopes: toScopes(match[3]?.split(',') ?? [], FIRST_PARTY_SCOPES),
+        // An explicit dev scope list fails closed; only an absent one defaults.
+        scopes:
+          match[3] === undefined
+            ? [...FIRST_PARTY_SCOPES]
+            : toScopes(match[3].split(','), []),
       });
       await next();
       return;
@@ -97,14 +124,7 @@ export function authMiddleware(config: Config) {
       sub = payload.sub;
       const raw = payload['scope'] ?? payload['scp'];
       // Delegated tokens fail closed when the scope claim is absent or unknown.
-      scopes = toScopes(
-        Array.isArray(raw)
-          ? raw.map(String)
-          : typeof raw === 'string'
-            ? raw.split(' ')
-            : [],
-        [],
-      );
+      scopes = explicitScopes(raw);
     } catch {
       throw new ApiError('UNAUTHENTICATED', 'Invalid or expired token.');
     }
@@ -137,25 +157,16 @@ export function clerkUserMiddleware(store: EnrollmentStore) {
     const email =
       typeof claims?.['email'] === 'string' ? claims['email'] : null;
 
-    const user = await store.withTransaction(async (tx) => {
-      const provisioned = await tx.findOrProvisionUser({
-        provider: 'clerk',
-        subject: auth.userId as string,
-        email,
-      });
-      const roles = await tx.getRoles(provisioned.userId);
-      const raw = claims?.['scope'] ?? claims?.['scp'];
-      // A Clerk session without a scope claim is first-party.
-      const scopes = toScopes(
-        Array.isArray(raw)
-          ? raw.map(String)
-          : typeof raw === 'string'
-            ? raw.split(' ')
-            : [],
-        FIRST_PARTY_SCOPES,
-      );
-      return { userId: provisioned.userId, role: highestRole(roles), scopes };
-    });
+    if (!store.provisionClerk) throw new Error('Identity store required');
+    const { userId } = await store.provisionClerk(auth.userId, email);
+    const roles = await runWithUser(userId, () =>
+      store.withTransaction((tx) => tx.getRoles(userId)),
+    );
+    const user = {
+      userId,
+      role: highestRole(roles),
+      scopes: clerkScopes(claims),
+    };
 
     c.set('user', user);
     await next();

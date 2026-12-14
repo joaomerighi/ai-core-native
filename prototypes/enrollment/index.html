@@ -477,7 +477,7 @@
         const bar = $('cohort-progress');
         const approved = Number(bar.getAttribute('aria-valuenow'));
         const mandatory = Number(bar.getAttribute('aria-valuemax'));
-        const percent = mandatory > 0 ? Math.floor((approved / mandatory) * 100) : 100;
+        const percent = mandatory > 0 ? Math.floor((Math.min(approved, mandatory) * 100) / mandatory) : 100;
         $('cohort-progress-fill').style.width = `${percent}%`;
         bar.setAttribute('aria-valuetext', `${approved} of ${mandatory} gates approved, ${percent} percent`);
         $('cohort-progress-text').textContent = `${approved} of ${mandatory} gates approved (${percent}%)`;

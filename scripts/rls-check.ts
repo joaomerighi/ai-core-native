@@ -132,6 +132,116 @@ try {
   assert.equal(selfInsert, 1);
   pass('A can insert their own enrollment');
 
+  const bEnrollment = newId('enr');
+  await pool.query(
+    `INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
+     VALUES ($1, $2, $3, $4, 'Active')`,
+    [bEnrollment, B, newCohort, VERSION],
+  );
+  const bUpdated = await asUser(A, (client) =>
+    client.query(
+      "UPDATE enrollments SET state = 'AwaitingCertification' WHERE id = $1",
+      [bEnrollment],
+    ),
+  );
+  assert.equal(bUpdated.rowCount, 0);
+  pass('A cannot update B enrollment');
+
+  const mission = await pool.query<{ id: string }>(
+    'SELECT id FROM missions_projection WHERE content_version_id = $1 LIMIT 1',
+    [VERSION],
+  );
+  await expectError(
+    () =>
+      asUser(A, (client) =>
+        client.query(
+          `INSERT INTO evidence
+             (id, enrollment_id, content_version_id, mission_id, version, commit_ref,
+              artifact, summary, confidence)
+           VALUES ($1, $2, $3, $4, 1, 'abc1234', 'docs/SPEC.md',
+                   'Cross-tenant evidence attempt with enough characters.', 2)`,
+          [newId('evd'), bEnrollment, VERSION, mission.rows[0]?.id],
+        ),
+      ),
+    /row-level security|violates/,
+  );
+  pass('A cannot insert evidence for B enrollment');
+
+  await expectError(
+    () =>
+      asUser(A, (client) =>
+        client.query(
+          "UPDATE enrollments SET state = 'Completed' WHERE student_id = $1",
+          [A],
+        ),
+      ),
+    /certificate/,
+  );
+  pass('A cannot complete an enrollment without a certificate');
+
+  await expectError(
+    () =>
+      asUser(A, (client) =>
+        client.query(
+          'UPDATE enrollments SET student_id = $1 WHERE student_id = $2',
+          [B, A],
+        ),
+      ),
+    /permission denied/,
+  );
+  pass('A cannot rewrite enrollment identity');
+
+  await expectError(
+    () =>
+      asUser(A, (client) =>
+        client.query(
+          "UPDATE enrollments SET state = 'AwaitingCertification' WHERE student_id = $1",
+          [A],
+        ),
+      ),
+    /awaiting certification|mandatory gate/,
+  );
+  pass('A cannot self-declare AwaitingCertification without gates');
+
+  await pool.query(
+    "UPDATE enrollments SET state = 'Cancelled' WHERE id = (SELECT id FROM enrollments WHERE student_id = $1 ORDER BY id LIMIT 1)",
+    [A],
+  );
+  await expectError(
+    () =>
+      asUser(A, (client) =>
+        client.query(
+          "UPDATE enrollments SET state = 'AwaitingCertification' WHERE id = (SELECT id FROM enrollments WHERE student_id = $1 ORDER BY id LIMIT 1)",
+          [A],
+        ),
+      ),
+    /terminal/,
+  );
+  pass('A cannot resurrect a cancelled enrollment');
+
+  await expectError(
+    () =>
+      asUser(A, async (client) => {
+        const id = newId('enr');
+        await client.query(
+          `INSERT INTO enrollments (id, student_id, cohort_id, content_version_id, state)
+           VALUES ($1, $2, $3, $4, 'Active')`,
+          [id, A, newCohort, VERSION],
+        );
+        const first = await client.query(
+          "UPDATE enrollments SET state = 'Expired' WHERE id = $1",
+          [id],
+        );
+        assert.equal(first.rowCount, 1);
+        await client.query(
+          "UPDATE enrollments SET state = 'Cancelled' WHERE id = $1",
+          [id],
+        );
+      }),
+    /terminal/,
+  );
+  pass('Expired is reachable and terminal');
+
   const assignedSeesA = await asUser(INSTRUCTOR_ASSIGNED, async (client) => {
     const result = await client.query<{ count: number }>(
       'SELECT count(*)::int AS count FROM enrollments WHERE student_id = $1',
@@ -141,6 +251,21 @@ try {
   });
   assert.equal(assignedSeesA, 1);
   pass('assigned instructor sees A');
+  await pool.query(
+    "UPDATE user_roles SET revoked_at = now() WHERE user_id = $1 AND role = 'instructor' AND revoked_at IS NULL",
+    [INSTRUCTOR_ASSIGNED],
+  );
+  const revoked = await asUser(
+    INSTRUCTOR_ASSIGNED,
+    async (client) =>
+      (
+        await client.query('SELECT 1 FROM enrollments WHERE student_id = $1', [
+          A,
+        ])
+      ).rowCount,
+  );
+  assert.equal(revoked, 0);
+  pass('assignment alone does not survive instructor role revocation');
 
   const unassignedSeesA = await asUser(
     INSTRUCTOR_UNASSIGNED,

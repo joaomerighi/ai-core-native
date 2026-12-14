@@ -1,20 +1,22 @@
 -- Critical queries with EXPLAIN (ANALYZE, BUFFERS).
 -- Run after db/migrations/0001_init.sql and db/seeds/dev.sql.
 
--- Q1: progress by tier (GET /v1/enrollments/:id/progress)
+-- Q1: mission progress (GET /v1/enrollments/:id/progress)
 EXPLAIN (ANALYZE, BUFFERS)
-SELECT m.tier,
-       count(*) AS total,
-       count(g.id) FILTER (WHERE g.state = 'Approved') AS approved
+SELECT m.id, m.tier, m.mandatory,
+       CASE
+         WHEN g.state = 'Approved' THEN 'Approved'
+         WHEN g.state = 'Failed' THEN 'Failed'
+         WHEN g.id IS NULL THEN 'Available'
+         ELSE 'UnderVerification'
+       END AS gate_state
 FROM missions_projection m
 LEFT JOIN gate_results g
   ON g.mission_id = m.id
  AND g.content_version_id = m.content_version_id
  AND g.enrollment_id = 'enr_00000000000000000000000001'
 WHERE m.content_version_id = 'cv_00000000000000000000000001'
-  AND m.mandatory
-GROUP BY m.tier
-ORDER BY m.tier;
+ORDER BY m.sort_order;
 
 -- Q2: active enrollment lookup (duplicate guard / inspector)
 EXPLAIN (ANALYZE, BUFFERS)

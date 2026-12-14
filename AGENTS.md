@@ -28,7 +28,7 @@ db/              # SQL migrations, seeds, queries, examples and invariant tests
 docs/
 ├── discovery/   # problem, scope, KPIs, domain model, delta specs
 ├── specs/       # executable specs, OpenAPI, Zod contracts
-├── architecture/# phase 03 documents (AI boundary, data, migrations, APIs, RAG)
+├── architecture/# phase 03/08/09/10 documents (AI boundary, data, infra, ops)
 ├── design/      # design system, HITL, hybrid UI, prototype plan, A2A
 ├── a2a/         # agent card, llms.txt, OAuth scopes
 ├── adr/         # architecture decision records
@@ -39,6 +39,8 @@ docs/
 prototypes/      # clickable enrollment prototype
 scripts/         # token CSS, OG image and agent card generators
 src/
+├── api/         # Hono API, auth, stores, limits, metrics, telemetry
+├── ai/          # model gateway and circuit breaker
 ├── contracts/   # Zod schemas (shared types: enrollment, events)
 ├── domain/      # pure domain logic
 ├── design/      # tokens and contrast utilities

@@ -36,6 +36,7 @@ interface PhaseResult {
   p50: number;
   p95: number;
   p99: number;
+  errorSamples: string[];
 }
 
 async function phase(
@@ -46,6 +47,7 @@ async function phase(
   const latencies: number[] = [];
   let failures = 0;
   let requests = 0;
+  const errorSamples: string[] = [];
   const endsAt = Date.now() + durationMs;
 
   const worker = async () => {
@@ -67,9 +69,13 @@ async function phase(
           }
         } else {
           failures += 1;
+          if (errorSamples.length < 5)
+            errorSamples.push(`${response.status} ${text.slice(0, 120)}`);
         }
-      } catch {
+      } catch (error) {
         failures += 1;
+        if (errorSamples.length < 5)
+          errorSamples.push(`exception ${(error as Error).message}`);
       }
       latencies.push(performance.now() - started);
       requests += 1;
@@ -91,6 +97,7 @@ async function phase(
     p50: percentile(50),
     p95: percentile(95),
     p99: percentile(99),
+    errorSamples,
   };
 }
 
@@ -129,7 +136,11 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const recovery = await phase('recovery', 5_000, 10);
 
-  assert.equal(baseline.failures, 0, 'baseline must have no failures');
+  assert.equal(
+    baseline.failures,
+    0,
+    `baseline must have no failures: ${JSON.stringify(baseline.errorSamples)}`,
+  );
   assert.ok(
     baseline.p95 < 200,
     `baseline p95 ${baseline.p95.toFixed(1)}ms must be < 200ms`,

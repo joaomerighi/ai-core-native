@@ -114,6 +114,10 @@ export interface EnrollmentTx {
     enrollmentId: string,
     studentId: UserId | null,
   ): Promise<EnrollmentRecord | null>;
+  listCohortEnrollments(
+    cohortId: string,
+    limit: number,
+  ): Promise<EnrollmentRecord[]>;
   readProgress(enrollmentId: string): Promise<ProgressSnapshot>;
   findOrProvisionUser(input: {
     provider: string;
@@ -188,5 +192,9 @@ export interface EnrollmentTx {
 }
 
 export interface EnrollmentStore {
+  provisionClerk?(
+    subject: string,
+    email: string | null,
+  ): Promise<ProvisionedUser>;
   withTransaction<T>(fn: (tx: EnrollmentTx) => Promise<T>): Promise<T>;
 }

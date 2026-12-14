@@ -17,15 +17,16 @@ formacao-ai-native/
 ├── package.json / package-lock.json
 ├── tsconfig.json / tsconfig.build.json
 ├── biome.json
-├── .github/workflows/ci.yml
+├── .github/workflows/ci.yml / iac.yml / preview.yml / release.yml
 ├── playwright.config.ts / vitest.config.ts
 ├── db/
-│   ├── migrations/0001..0021 + README.md
+│   ├── migrations/0001..0024 + README.md
 │   ├── seeds/dev.sql
 │   ├── queries/critical.sql
 │   ├── tests/invariants.sql
 │   ├── explain/2026-12-10.txt
 │   ├── examples/{expand-contract,rag}/
+│   ├── dr-read.ts / dr-rehearsal.sh / logical-backup.sh / apply-pending.sh
 │   └── verify.sh
 ├── docs/
 │   ├── build/          # phase 05 documents
@@ -41,7 +42,7 @@ formacao-ai-native/
 │   │   ├── 02.1-executable-spec.md
 │   │   ├── 02.2-contracts-and-schemas.md
 │   │   └── openapi.yaml
-│   ├── architecture/   # 03.1 .. 03.5
+│   ├── architecture/   # 03.x, 08.x, 09.x, 10.x
 │   ├── adr/            # 0001 .. 0010
 │   ├── audit/          # consolidated audits
 │   ├── verification/   # phase 06 documents
@@ -60,11 +61,15 @@ formacao-ai-native/
 │   ├── mcp/tools.ts
 │   └── index.ts
 ├── e2e/
-│   └── prototype.spec.ts
+│   ├── prototype.spec.ts
+│   └── journeys.spec.ts
 ├── evals/             # AI eval harness (types, scorers, runner, dataset)
 ├── perf/              # load/chaos scripts, k6 artifact and baselines
+├── infra/              # Terraform: bootstrap, optional release and edge
 ├── prototypes/
 │   └── enrollment/{index.html,styles.css}
+├── web/                 # student and staff UI (React + Vite, own lockfile)
+│   └── src/{App.tsx,api.ts,auth.ts,router.ts,hooks.ts,pages/,components/}
 ├── scripts/
 │   ├── build-css-tokens.mjs
 │   ├── build-agent-card.ts
@@ -73,15 +78,12 @@ formacao-ai-native/
 │   ├── check-suppressions.mjs
 │   ├── grant-access.ts / grant-role.ts
 │   ├── pre-commit.sh
+│   ├── rls-check.ts
+│   ├── container-smoke.sh
+│   ├── rollback.sh
+│   ├── changelog.ts
 │   └── render-og.mjs
-└── tests/
-    ├── progress.test.ts
-    ├── events.test.ts
-    ├── mcp-tools.test.ts
-    ├── contracts.test.ts
-    ├── design-tokens.test.ts
-    ├── prototype.test.ts
-    └── agent-card.test.ts
+└── tests/             # 20+ Vitest suites (API, auth, RLS, contracts, properties, ...)
 ```
 
 ## Planned Structure (modular monolith)

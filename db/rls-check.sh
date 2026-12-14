@@ -11,10 +11,10 @@ cleanup() { docker stop "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
 docker run --rm -d --name "$NAME" \
-  -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=course -p "$PORT:5432" "$IMAGE" >/dev/null
+  -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=course -p "127.0.0.1:$PORT:5432" "$IMAGE" >/dev/null
 
 for _ in $(seq 1 30); do
-  docker exec "$NAME" pg_isready -U postgres -d course >/dev/null 2>&1 && break
+  docker exec "$NAME" psql -U postgres -d course -c 'SELECT 1' >/dev/null 2>&1 && break
   sleep 1
 done
 

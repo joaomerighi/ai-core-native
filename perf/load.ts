@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { serve } from '@hono/node-server';
 import { createApp } from '../src/api/app';
 import { loadConfig } from '../src/api/config';
@@ -60,6 +60,8 @@ const app = createApp({
   config: loadConfig({
     AUTH_MODE: 'dev',
     RATE_LIMIT_READS: '10000000',
+    RATE_LIMIT_PREAUTH: '10000000',
+    HOST: '127.0.0.1',
     RATE_LIMIT_WRITES: '10000000',
   }),
 });
@@ -151,8 +153,12 @@ try {
     }
   }
 
-  await runPhase('warmup', 20, 5);
-  const baseline = await runPhase('baseline', 300, 20);
+  await runPhase('warmup', 100, 10);
+  const baseline = await runPhase(
+    'baseline',
+    1000,
+    Number(process.env['PERF_CONCURRENCY'] ?? 20),
+  );
 
   // Chaos: the store fails; the process, the health probe and recovery must survive.
   failing = true;
@@ -167,7 +173,11 @@ try {
 
   const recovery = await get(`/v1/enrollments/${ENROLLMENT}/progress`);
 
-  assert.deepEqual(baseline.statuses, { 200: 300 }, 'baseline must be all 200');
+  assert.deepEqual(
+    baseline.statuses,
+    { 200: 1000 },
+    'baseline must be all 200',
+  );
   assert.equal(baseline.bodyFailures, 0, 'baseline body must be correct');
   assert.ok(
     baseline.p95 < 200,
@@ -177,6 +187,24 @@ try {
     baseline.p99 < 400,
     `p99 ${baseline.p99.toFixed(1)}ms must be under 400ms`,
   );
+
+  // Committed baseline: catches real regressions without chasing CI jitter.
+  const baselineFile = new URL('./baseline.json', import.meta.url);
+  // Fail closed: a missing baseline must not silently disable the gate.
+  assert.ok(existsSync(baselineFile), 'perf/baseline.json is required');
+  const expected = JSON.parse(readFileSync(baselineFile, 'utf8')) as {
+    p50: number;
+    p95: number;
+    p99: number;
+    tolerance: number;
+  };
+  for (const key of ['p50', 'p95', 'p99'] as const) {
+    const ceiling = expected[key] * expected.tolerance;
+    assert.ok(
+      baseline[key] < ceiling,
+      `${key} ${baseline[key].toFixed(1)}ms regressed past ${ceiling.toFixed(1)}ms (baseline ${expected[key]}ms x${expected.tolerance})`,
+    );
+  }
 
   assert.deepEqual(
     chaos.statuses,

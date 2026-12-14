@@ -9,8 +9,21 @@ describe('config', () => {
   });
 
   it('requires the Clerk secret in Clerk mode', () => {
+    expect(() =>
+      loadConfig({
+        AUTH_MODE: 'clerk',
+        CLERK_SECRET_KEY: '   ',
+        CLERK_PUBLISHABLE_KEY: 'pk_test_placeholder',
+      }),
+    ).toThrow(/CLERK_SECRET_KEY/);
     expect(() => loadConfig({ AUTH_MODE: 'clerk' })).toThrow(
       /CLERK_SECRET_KEY/,
+    );
+  });
+
+  it('rejects an unknown feature flag at startup', () => {
+    expect(() => loadConfig({ FEATURE_FLAGS: 'mentor_hint' })).toThrow(
+      /Unknown feature flag/,
     );
   });
 
@@ -23,11 +36,18 @@ describe('config', () => {
     ).toThrow(/JWT_ISSUER/);
   });
 
+  it('rejects incomplete Clerk settings before serving requests', () => {
+    expect(() =>
+      loadConfig({ AUTH_MODE: 'clerk', CLERK_SECRET_KEY: 'placeholder' }),
+    ).toThrow(/CLERK_PUBLISHABLE_KEY/);
+  });
+
   it('accepts an explicit production configuration', () => {
     const config = loadConfig({
       NODE_ENV: 'production',
       AUTH_MODE: 'clerk',
       CLERK_SECRET_KEY: 'sk_test_placeholder',
+      CLERK_PUBLISHABLE_KEY: 'pk_test_placeholder',
     });
     expect(config.AUTH_MODE).toBe('clerk');
   });

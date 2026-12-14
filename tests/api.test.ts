@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/api/app';
-import { toScopes } from '../src/api/auth';
+import { clerkScopes, FIRST_PARTY_SCOPES, toScopes } from '../src/api/auth';
 import { loadConfig } from '../src/api/config';
 import { InMemoryStore } from '../src/api/in-memory-store';
 import type { UserId } from '../src/contracts/enrollment';
@@ -256,13 +256,62 @@ describe('enrollment API', () => {
     expect(res.status).toBe(404);
   });
 
-  it('hides staff reads until cohort assignment exists', async () => {
+  it('lets staff list a cohort roster with a bounded limit', async () => {
     const { app, store } = setup();
     seedEnrollment(store);
-    const res = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
+    const listed = await app.request(`/v1/cohorts/${COHORT}/enrollments`, {
       headers: auth(INSTRUCTOR, 'instructor'),
     });
-    expect(res.status).toBe(404);
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body.items.map((item: { id: string }) => item.id)).toEqual([
+      ENROLLMENT,
+    ]);
+    expect(body.hasMore).toBe(false);
+
+    expect(
+      (
+        await app.request(`/v1/cohorts/${COHORT}/enrollments`, {
+          headers: auth(STUDENT),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request(`/v1/cohorts/${COHORT}/enrollments?limit=101`, {
+          headers: auth(ADMIN, 'admin'),
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await app.request('/v1/cohorts/not-a-cohort/enrollments', {
+          headers: auth(ADMIN, 'admin'),
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it('lets an assigned instructor read progress and hides other cohorts', async () => {
+    const { app, store } = setup();
+    seedEnrollment(store);
+    const assigned = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/progress`,
+      { headers: auth(INSTRUCTOR, 'instructor') },
+    );
+    expect(assigned.status).toBe(200);
+
+    store.cohortInstructors.clear();
+    const unassigned = await app.request(
+      `/v1/enrollments/${ENROLLMENT}/progress`,
+      { headers: auth(INSTRUCTOR, 'instructor') },
+    );
+    expect(unassigned.status).toBe(404);
+
+    const admin = await app.request(`/v1/enrollments/${ENROLLMENT}/progress`, {
+      headers: auth(ADMIN, 'admin'),
+    });
+    expect(admin.status).toBe(200);
   });
 
   it('returns 404 for an unknown enrollment', async () => {
@@ -322,6 +371,29 @@ describe('enrollment API', () => {
       body: JSON.stringify({ cohortId: COHORT }),
     });
     expect(denied.status).toBe(403);
+  });
+
+  it('only defaults Clerk scopes when both claims are absent', () => {
+    expect(clerkScopes({})).toEqual(FIRST_PARTY_SCOPES);
+    expect(clerkScopes(undefined)).toEqual([]);
+    for (const scope of [
+      null,
+      '',
+      [],
+      'openid',
+      1,
+      [['course:read']],
+      ['course:read', false],
+      ['course:read', ''],
+    ]) {
+      expect(clerkScopes({ scope })).toEqual([]);
+      expect(clerkScopes({ scp: scope })).toEqual([]);
+    }
+    expect(clerkScopes({ scope: '', scp: 'course:read' })).toEqual([]);
+    expect(clerkScopes({ scp: ['course:read'] })).toEqual(['course:read']);
+    expect(clerkScopes({ scope: 'openid course:read' })).toEqual([
+      'course:read',
+    ]);
   });
 
   it('fails closed for delegated scopes with no recognized value', () => {
@@ -635,5 +707,26 @@ describe('enrollment API', () => {
       }),
     });
     expect(res.status).toBe(201);
+  });
+
+  it.each([
+    ['/healthz', 'GET', 200],
+    ['/v1/enrollments', 'POST', 401],
+    ['/missing', 'GET', 404],
+  ] as const)('sets security headers on %s', async (path, method, status) => {
+    const { app } = setup();
+    const res = await app.request(path, { method });
+    expect(res.status).toBe(status);
+    expect(res.headers.get('permissions-policy')).toBe(
+      'camera=(), microphone=(), geolocation=()',
+    );
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('content-security-policy')).toContain(
+      "frame-ancestors 'none'",
+    );
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
   });
 });

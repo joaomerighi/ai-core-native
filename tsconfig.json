@@ -25,6 +25,7 @@
     "tests/**/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",
+    "db/dr-read.ts",
     "perf/**/*.ts",
     "evals/**/*.ts",
     "playwright.config.ts",

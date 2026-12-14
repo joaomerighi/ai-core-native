@@ -10,3 +10,16 @@ playwright-report/
 evals/reports/
 perf/reports/
 sbom.cdx.json
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+*.tfplan.*
+tfplan
+tfplan.*
+plan.out
+crash*.log
+reports/
+.stryker-tmp/

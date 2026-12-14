@@ -1,0 +1,43 @@
+name: iac
+
+on:
+  pull_request:
+    paths:
+      ["infra/**", ".github/workflows/iac.yml", ".gitignore", ".dockerignore"]
+  push:
+    branches: [main]
+    paths:
+      ["infra/**", ".github/workflows/iac.yml", ".gitignore", ".dockerignore"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install verified tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir tools
+          curl -fsSLo tf.zip https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_linux_amd64.zip
+          echo "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510  tf.zip" | sha256sum -c -
+          unzip tf.zip terraform -d tools
+          curl -fsSLo trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz -C tools trivy
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+      - name: Validate
+        working-directory: infra
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform fmt -check -recursive
+          terraform validate
+          terraform test
+      - name: Trivy config
+        run: trivy config --tf-vars infra/terraform.tfvars.example --severity HIGH,CRITICAL --exit-code 1 infra

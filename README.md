@@ -54,7 +54,7 @@ docs/
 └── legal/       # Terms, Privacy Policy, Trademark (drafts)
 prototypes/      # clickable enrollment prototype
 scripts/         # token CSS, OG image and agent card generators
-src/             # contracts, domain, design tokens, MCP and A2A catalog
+src/             # API, AI gateway, contracts, domain, design tokens, MCP and A2A
 tests/           # unit, property, contract and prototype tests
 ```
 

@@ -134,10 +134,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cohorts/{cohortId}/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the enrollments of a cohort (staff only)
+         * @description Staff-only roster ordered by most recent first. RLS limits the rows to
+         *     the caller's cohort scope, so an assigned instructor sees only their
+         *     cohort. `hasMore` signals truncation; refine the limit (1-100).
+         */
+        get: operations["listCohortEnrollments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EvidenceSubmitted: {
+            id: string;
+            enrollmentId: components["schemas"]["EnrollmentId"];
+            missionId: string;
+            version: number;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        AssessmentRecorded: {
+            id: string;
+            evidenceId: string;
+            /** @enum {string} */
+            verdict: "Approved" | "Rejected";
+            /** @enum {string} */
+            assessorType: "human";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GateApproved: {
+            enrollmentId: components["schemas"]["EnrollmentId"];
+            missionId: string;
+            /** @enum {string} */
+            state: "Approved";
+            /** Format: date-time */
+            verifiedAt: string;
+            certificateId: string | null;
+        };
         /**
          * @description Prefixed ULID identifying a cohort.
          * @example coh_01JABCDEFGHJKMNPQRSTVWXYZ0
@@ -195,6 +244,10 @@ export interface components {
             byTier: components["schemas"]["TierProgress"][];
             missions: components["schemas"]["MissionProgress"][];
         };
+        CohortEnrollmentsResponse: {
+            items: components["schemas"]["Enrollment"][];
+            hasMore: boolean;
+        };
         ProgressResponse: {
             enrollmentId: components["schemas"]["EnrollmentId"];
             state: components["schemas"]["EnrollmentState"];
@@ -212,7 +265,7 @@ export interface components {
             issuedAt: string;
         };
         /** @enum {string} */
-        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "NOT_FOUND" | "ENROLLMENT_NOT_ACTIVE" | "MISSION_NOT_IN_VERSION" | "EVIDENCE_NOT_FOUND" | "ASSESSMENT_NOT_FOUND" | "ASSESSMENT_NOT_APPROVED" | "EVIDENCE_ALREADY_ASSESSED" | "GATES_INCOMPLETE" | "GATE_ALREADY_APPROVED" | "INTERNAL_ERROR";
+        ErrorCode: "MALFORMED_JSON" | "UNAUTHENTICATED" | "ACCESS_NOT_GRANTED" | "COHORT_NOT_FOUND" | "COHORT_ENDED" | "COHORT_FULL" | "ENROLLMENT_ALREADY_ACTIVE" | "IDEMPOTENCY_KEY_IN_PROGRESS" | "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_BODY" | "VALIDATION_ERROR" | "ENROLLMENT_NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "NOT_FOUND" | "ENROLLMENT_NOT_ACTIVE" | "MISSION_NOT_IN_VERSION" | "EVIDENCE_NOT_FOUND" | "ASSESSMENT_NOT_FOUND" | "ASSESSMENT_NOT_APPROVED" | "EVIDENCE_ALREADY_ASSESSED" | "GATES_INCOMPLETE" | "GATE_ALREADY_APPROVED" | "REQUEST_TIMEOUT" | "INTERNAL_ERROR";
         Error: {
             code: components["schemas"]["ErrorCode"];
             message: string;
@@ -365,6 +418,7 @@ export interface components {
         };
     };
     parameters: {
+        CohortId: components["schemas"]["CohortId"];
         /**
          * @description Client-generated key, stable across retries of the same intent
          *     (8-64 characters). Reusing a key with a different body fails with 422.
@@ -412,12 +466,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["EvidenceSubmitted"];
+                };
             };
             /** @description Evidence submitted. */
             201: {
@@ -425,14 +481,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        id: string;
-                        enrollmentId: components["schemas"]["EnrollmentId"];
-                        missionId: string;
-                        version: number;
-                        /** Format: date-time */
-                        submittedAt: string;
-                    };
+                    "application/json": components["schemas"]["EvidenceSubmitted"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -467,19 +516,21 @@ export interface operations {
                     /** @enum {string} */
                     verdict: "Approved" | "Rejected";
                     /** @enum {string} */
-                    assessorType: "human" | "automated";
+                    assessorType: "human";
                     rubricVersion: string;
                     rationale: string;
                 };
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AssessmentRecorded"];
+                };
             };
             /** @description Assessment recorded. */
             201: {
@@ -487,16 +538,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        id: string;
-                        evidenceId: string;
-                        /** @enum {string} */
-                        verdict: "Approved" | "Rejected";
-                        /** @enum {string} */
-                        assessorType: "human" | "automated";
-                        /** Format: date-time */
-                        createdAt: string;
-                    };
+                    "application/json": components["schemas"]["AssessmentRecorded"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -533,12 +575,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Idempotent replay. */
+            /** @description Idempotent replay of the stored response. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GateApproved"];
+                };
             };
             /** @description Gate approved. */
             201: {
@@ -546,15 +590,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        enrollmentId: components["schemas"]["EnrollmentId"];
-                        missionId: string;
-                        /** @enum {string} */
-                        state: "Approved";
-                        /** Format: date-time */
-                        verifiedAt: string;
-                        certificateId: string | null;
-                    };
+                    "application/json": components["schemas"]["GateApproved"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -685,6 +721,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["EnrollmentNotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listCohortEnrollments: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                cohortId: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded roster page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortEnrollmentsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["CohortNotFound"];
+            422: components["responses"]["BadRequest"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
         };

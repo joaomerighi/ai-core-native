@@ -1,11 +1,14 @@
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { clerkMiddleware } from '@clerk/hono';
+import { context, trace } from '@opentelemetry/api';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ZodType } from 'zod';
 import {
+  CohortEnrollmentsResponse,
+  CohortId,
   CreateEnrollmentRequest,
   EnrollmentId,
   type ErrorResponse,
@@ -22,23 +25,35 @@ import {
   assessEvidence,
   createEnrollment,
   issueCertificate,
+  listCohortEnrollments,
   readProgress,
   submitEvidence,
 } from './enrollment-service';
 import type { EnrollmentStore } from './enrollment-store';
 import { ApiError } from './errors';
 import { newId } from './ids';
-import { rateLimitMiddleware } from './rate-limit';
+import { metrics, routeLabel } from './metrics';
+import { admission, rateLimitMiddleware, type TakeQuota } from './rate-limit';
 import { runWithUser } from './request-context';
 import { requireScope, requireStaff } from './scopes';
-import { timeoutMiddleware } from './timeout';
+import { securityHeaders } from './security-headers';
+import { remainingMs, timeoutMiddleware } from './timeout';
+
+const constantTimeEqual = (left: string, right: string): boolean =>
+  timingSafeEqual(
+    createHash('sha256').update(left).digest(),
+    createHash('sha256').update(right).digest(),
+  );
 
 export interface AppDependencies {
   store: EnrollmentStore;
   config: Config;
+  quota?: TakeQuota;
 }
 
-export function createApp({ store, config }: AppDependencies) {
+export function createApp({ store, config, quota }: AppDependencies) {
+  if (config.NODE_ENV === 'production' && !quota)
+    throw new Error('Shared quotas required');
   const app = new Hono<AppEnv>();
 
   app.use(
@@ -47,11 +62,65 @@ export function createApp({ store, config }: AppDependencies) {
       const requestId = newId('req');
       c.set('requestId', requestId);
       c.header('X-Request-Id', requestId);
+      const span = trace.getSpan(context.active());
+      if (span) c.header('X-Trace-Id', span.spanContext().traceId);
       await next();
     }),
   );
 
+  app.use('*', securityHeaders());
+  // RED metrics; route patterns keep the label cardinality bounded.
+  app.use(
+    '*',
+    createMiddleware<AppEnv>(async (c, next) => {
+      const started = performance.now();
+      try {
+        await next();
+      } finally {
+        const route = routeLabel(c.req.path);
+        metrics.inc('http_requests_total', {
+          method: c.req.method,
+          route,
+          status: String(c.res.status),
+        });
+        metrics.observe(
+          'http_request_duration_ms',
+          performance.now() - started,
+          {
+            method: c.req.method,
+            route,
+          },
+        );
+      }
+    }),
+  );
+  app.use(
+    '*',
+    timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
+  );
+  app.use(
+    '*',
+    admission(config.RATE_LIMIT_PREAUTH, config.RATE_LIMIT_WINDOW_MS, quota),
+  );
+
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
+
+  app.get('/metrics', (c) => {
+    if (config.NODE_ENV === 'production' && !config.METRICS_TOKEN) {
+      throw new ApiError('NOT_FOUND', 'Route not found.');
+    }
+    if (
+      config.METRICS_TOKEN &&
+      !constantTimeEqual(
+        c.req.header('authorization') ?? '',
+        `Bearer ${config.METRICS_TOKEN}`,
+      )
+    ) {
+      throw new ApiError('UNAUTHENTICATED', 'A metrics token is required.');
+    }
+    c.header('content-type', 'text/plain; version=0.0.4; charset=utf-8');
+    return c.body(metrics.render());
+  });
 
   app.use(
     '/v1/*',
@@ -71,10 +140,22 @@ export function createApp({ store, config }: AppDependencies) {
     }),
   );
 
+  app.use('/v1/*', async (_, next) => {
+    remainingMs();
+    await next();
+  });
   if (config.AUTH_MODE === 'clerk') {
     if (!config.CLERK_SECRET_KEY)
       throw new Error('CLERK_SECRET_KEY is required');
-    app.use('/v1/*', clerkMiddleware({ secretKey: config.CLERK_SECRET_KEY }));
+    if (!config.CLERK_PUBLISHABLE_KEY)
+      throw new Error('CLERK_PUBLISHABLE_KEY is required');
+    app.use(
+      '/v1/*',
+      clerkMiddleware({
+        secretKey: config.CLERK_SECRET_KEY,
+        publishableKey: config.CLERK_PUBLISHABLE_KEY,
+      }),
+    );
     app.use('/v1/*', clerkUserMiddleware(store));
   } else {
     app.use('/v1/*', authMiddleware(config));
@@ -85,11 +166,14 @@ export function createApp({ store, config }: AppDependencies) {
 
   app.use(
     '/v1/*',
-    rateLimitMiddleware({
-      writes: config.RATE_LIMIT_WRITES,
-      reads: config.RATE_LIMIT_READS,
-      windowMs: config.RATE_LIMIT_WINDOW_MS,
-    }),
+    rateLimitMiddleware(
+      {
+        writes: config.RATE_LIMIT_WRITES,
+        reads: config.RATE_LIMIT_READS,
+        windowMs: config.RATE_LIMIT_WINDOW_MS,
+      },
+      quota,
+    ),
   );
 
   const requestHash = (c: Context<AppEnv>, raw: string): string =>
@@ -99,6 +183,7 @@ export function createApp({ store, config }: AppDependencies) {
 
   const readBody = async <T>(c: Context<AppEnv>, schema: ZodType<T>) => {
     const raw = await c.req.text();
+    remainingMs();
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -131,11 +216,6 @@ export function createApp({ store, config }: AppDependencies) {
     return key;
   };
 
-  app.use(
-    '/v1/*',
-    timeoutMiddleware(() => config.REQUEST_TIMEOUT_MS),
-  );
-
   app.post('/v1/enrollments', requireScope('enrollment:write'), async (c) => {
     const key = c.req.header('idempotency-key');
     if (!key || key.length < 8 || key.length > 64) {
@@ -146,6 +226,7 @@ export function createApp({ store, config }: AppDependencies) {
     }
 
     const raw = await c.req.text();
+    remainingMs();
     let json: unknown;
     try {
       json = JSON.parse(raw);
@@ -175,6 +256,34 @@ export function createApp({ store, config }: AppDependencies) {
       c.header('Location', `/v1/enrollments/${result.body.id}`);
     return c.json(result.body, result.status as ContentfulStatusCode);
   });
+
+  app.get(
+    '/v1/cohorts/:cohortId/enrollments',
+    requireScope('enrollment:read'),
+    requireStaff,
+    async (c) => {
+      const cohortId = CohortId.safeParse(c.req.param('cohortId'));
+      if (!cohortId.success)
+        throw new ApiError('COHORT_NOT_FOUND', 'Cohort not found.');
+      const rawLimit = c.req.query('limit') ?? '20';
+      if (!/^[1-9][0-9]{0,2}$/.test(rawLimit) || Number(rawLimit) > 100) {
+        throw new ApiError('VALIDATION_ERROR', 'limit must be 1-100.');
+      }
+      const result = await listCohortEnrollments(store, {
+        cohortId: cohortId.data,
+        limit: Number(rawLimit),
+      });
+      return c.json(
+        CohortEnrollmentsResponse.parse({
+          items: result.items.map((item) => ({
+            ...item,
+            startedAt: item.startedAt,
+          })),
+          hasMore: result.hasMore,
+        }),
+      );
+    },
+  );
 
   app.get(
     '/v1/enrollments/:enrollmentId/progress',
@@ -270,6 +379,7 @@ export function createApp({ store, config }: AppDependencies) {
         throw new ApiError('ENROLLMENT_NOT_FOUND', 'Enrollment not found.');
       }
       const raw = await c.req.text();
+      remainingMs();
       const fingerprint = requestHash(c, raw);
       const user = c.get('user');
       const result = await issueCertificate(store, {

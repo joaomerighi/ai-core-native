@@ -255,7 +255,7 @@ export const SubmitEvidenceRequest = z.object({
 
 export const AssessEvidenceRequest = z.object({
   verdict: z.enum(['Approved', 'Rejected']),
-  assessorType: z.enum(['human', 'automated', 'ai_advisory']),
+  assessorType: z.literal('human'), // the public API accepts only a human final assessment
   rubricVersion: z.string().min(1),
   rationale: z.string().min(20).max(2000),
 }).strict();
@@ -297,7 +297,7 @@ Additional security rules:
 
 ## 14. Known Limitations (accepted)
 
-- **Staff cohort scoping is not implemented:** any `instructor`/`admin` can assess or approve any enrollment. Tracked for 07.3. Progress reads stay owner-only.
+- **Staff cohort scoping is enforced by RLS:** an assigned instructor or an admin can assess or approve; progress reads allow the owner, an assigned instructor or an admin.
 - **`evidence.state` keeps its legacy lifecycle values** as submission metadata; assessments are authoritative.
 - **Cross-enrollment assessment returns 404**, not the earlier 409, to avoid resource enumeration (safer; contract updated).
 - **Idempotency keys are fingerprinted on method + path + body**, so a key cannot replay across resources.

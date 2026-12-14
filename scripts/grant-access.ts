@@ -17,11 +17,16 @@ if (!userId || !courseId) {
   process.exit(1);
 }
 
-const connectionString = process.env['DATABASE_URL'];
-if (!connectionString) throw new Error('DATABASE_URL is required');
+const connectionString = process.env['ADMIN_DATABASE_URL'];
+if (!connectionString) throw new Error('ADMIN_DATABASE_URL is required');
 
 const pool = new Pool({ connectionString });
 const client = await pool.connect();
+let broken = false;
+const onError = () => {
+  broken = true;
+};
+client.on('error', onError);
 try {
   await client.query('BEGIN');
   await client.query(
@@ -46,9 +51,14 @@ try {
   await client.query('COMMIT');
   console.log(`Granted access to ${userId} for ${courseId}`);
 } catch (error) {
-  await client.query('ROLLBACK');
+  try {
+    await client.query('ROLLBACK');
+  } catch {
+    broken = true;
+  }
   throw error;
 } finally {
-  client.release();
+  client.removeListener('error', onError);
+  client.release(broken);
   await pool.end();
 }

@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from 'pg';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import type { EnrollmentState, UserId } from '../contracts/enrollment';
 import type { Role } from '../contracts/roles';
 import type {
@@ -11,6 +11,7 @@ import type {
 } from './enrollment-store';
 import { newId } from './ids';
 import { currentUserId } from './request-context';
+import { remainingMs } from './timeout';
 
 interface EnrollmentRow {
   id: string;
@@ -45,7 +46,28 @@ const toEnrollment = (row: EnrollmentRow): EnrollmentRecord => ({
 export class PostgresStore implements EnrollmentStore {
   constructor(private readonly pool: Pool) {}
 
+  async provisionClerk(subject: string, email: string | null) {
+    return this.transaction(undefined, (tx) =>
+      tx.findOrProvisionUser({ provider: 'clerk', subject, email }),
+    );
+  }
+
+  /** Only a separate worker pool with outbox privileges can relay events. */
+  async relay(limit: number) {
+    return this.transaction(undefined, (tx) => tx.publishPendingEvents(limit));
+  }
+
   async withTransaction<T>(fn: (tx: EnrollmentTx) => Promise<T>): Promise<T> {
+    const userId = currentUserId();
+    if (!userId) throw new Error('Missing transaction actor');
+    return this.transaction(userId, fn);
+  }
+
+  private async transaction<T>(
+    userId: UserId | undefined,
+    fn: (tx: EnrollmentTx) => Promise<T>,
+  ): Promise<T> {
+    remainingMs();
     const client = await this.pool.connect();
 
     // A terminated backend emits 'error' on the checked-out client; without a
@@ -64,10 +86,16 @@ export class PostgresStore implements EnrollmentStore {
     client.on('error', onError);
 
     try {
+      remainingMs();
       await client.query('BEGIN');
+      const budget = remainingMs();
+      if (budget !== undefined) {
+        await client.query("SELECT set_config('statement_timeout', $1, true)", [
+          String(budget),
+        ]);
+      }
 
       // Under a request context, run as the least-privilege role so RLS applies.
-      const userId = currentUserId();
       if (userId) {
         await client.query('SET LOCAL ROLE app_runtime');
         await client.query("SELECT set_config('app.user_id', $1, true)", [
@@ -75,13 +103,16 @@ export class PostgresStore implements EnrollmentStore {
         ]);
       }
 
+      remainingMs();
       const result = await fn(this.tx(client));
+      remainingMs();
       await client.query('COMMIT');
       return result;
     } catch (error) {
       try {
         await client.query('ROLLBACK');
       } catch {
+        broken = true;
         // The connection is gone; the original error is the useful one.
       }
       throw error;
@@ -91,7 +122,20 @@ export class PostgresStore implements EnrollmentStore {
     }
   }
 
-  private tx(client: PoolClient): EnrollmentTx {
+  private tx(connection: PoolClient): EnrollmentTx {
+    const client = {
+      async query<T extends QueryResultRow>(sql: string, params?: unknown[]) {
+        const ms = remainingMs();
+        if (ms !== undefined) {
+          await connection.query(
+            "SELECT set_config('statement_timeout', $1, true)",
+            [String(ms)],
+          );
+          remainingMs();
+        }
+        return connection.query<T>(sql, params);
+      },
+    };
     return {
       claimIdempotency: async (key, studentId, requestHash) => {
         const inserted = await client.query(
@@ -156,41 +200,19 @@ export class PostgresStore implements EnrollmentStore {
       },
 
       findOrProvisionUser: async ({ provider, subject, email }) => {
-        // Serialize first-login provisioning for the same external identity.
-        await client.query(
-          'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
-          [provider, subject],
-        );
-
-        const existing = await client.query<{ user_id: string }>(
-          'SELECT user_id FROM user_identities WHERE provider = $1 AND subject = $2',
-          [provider, subject],
-        );
-        const found = existing.rows[0];
-        if (found) return { userId: found.user_id as UserId, created: false };
-
-        const userId = newId('usr') as UserId;
-        await client.query('SAVEPOINT user_insert');
-        try {
-          await client.query('INSERT INTO users (id, email) VALUES ($1, $2)', [
-            userId,
-            email,
-          ]);
-        } catch (error) {
-          await client.query('ROLLBACK TO SAVEPOINT user_insert');
-          if ((error as { code?: string }).code !== '23505') throw error;
-          // Another identity already owns this email; the IdP stays authoritative.
-          await client.query(
-            'INSERT INTO users (id, email) VALUES ($1, NULL)',
-            [userId],
-          );
-        }
-        await client.query('INSERT INTO students (id) VALUES ($1)', [userId]);
-        await client.query(
-          'INSERT INTO user_identities (provider, subject, user_id, email) VALUES ($1, $2, $3, $4)',
-          [provider, subject, userId, email],
-        );
-        return { userId, created: true };
+        if (provider !== 'clerk')
+          throw new Error('Unsupported identity provider');
+        const result = await client.query<{
+          mapped_id: UserId;
+          created: boolean;
+        }>('SELECT * FROM public.api_clerk_identity($1, $2, $3)', [
+          subject,
+          email,
+          newId('usr'),
+        ]);
+        const row = result.rows[0];
+        if (!row) throw new Error('Missing identity mapping');
+        return { userId: row.mapped_id, created: row.created };
       },
 
       getRoles: async (userId) => {
@@ -626,6 +648,18 @@ export class PostgresStore implements EnrollmentStore {
         return row ? toEnrollment(row) : null;
       },
 
+      listCohortEnrollments: async (cohortId, limit) => {
+        // RLS limits these rows to the caller's cohort scope.
+        const result = await client.query<EnrollmentRow>(
+          `SELECT ${SELECT_ENROLLMENT} FROM enrollments
+            WHERE cohort_id = $1
+            ORDER BY started_at DESC, id DESC
+            LIMIT $2`,
+          [cohortId, limit],
+        );
+        return result.rows.map(toEnrollment);
+      },
+
       readProgress: async (enrollmentId) => {
         const enrollment = await client.query<{
           content_version_id: string;
@@ -643,34 +677,15 @@ export class PostgresStore implements EnrollmentStore {
 
         const version = current.content_version_id;
 
-        const byTier = await client.query<{
-          tier: number;
-          mandatory_total: number;
-          mandatory_approved: number;
-        }>(
-          `SELECT m.tier,
-                  count(*) FILTER (WHERE m.mandatory)::int AS mandatory_total,
-                  count(g.id) FILTER (WHERE g.state = 'Approved' AND m.mandatory)::int
-                    AS mandatory_approved
-             FROM missions_projection m
-             LEFT JOIN gate_results g
-               ON g.mission_id = m.id
-              AND g.content_version_id = m.content_version_id
-              AND g.enrollment_id = $1
-            WHERE m.content_version_id = $2
-            GROUP BY m.tier
-            ORDER BY m.tier`,
-          [enrollmentId, version],
-        );
-
         const missions = await client.query<{
           id: string;
           code: string;
           title: string;
           tier: number;
+          mandatory: boolean;
           gate_state: MissionProgressRecord['gateState'];
         }>(
-          `SELECT m.id, m.code, m.title, m.tier,
+          `SELECT m.id, m.code, m.title, m.tier, m.mandatory,
                   CASE
                     WHEN g.state = 'Approved' THEN 'Approved'
                     WHEN g.state = 'Failed' THEN 'Failed'
@@ -687,13 +702,17 @@ export class PostgresStore implements EnrollmentStore {
           [enrollmentId, version],
         );
 
-        const tierRow = (tier: 1 | 2 | 3) =>
-          byTier.rows.find((row) => row.tier === tier);
-        const snapshotByTier = ([1, 2, 3] as const).map((tier) => ({
-          tier,
-          total: tierRow(tier)?.mandatory_total ?? 0,
-          approved: tierRow(tier)?.mandatory_approved ?? 0,
-        }));
+        const snapshotByTier = ([1, 2, 3] as const).map((tier) => {
+          const mandatory = missions.rows.filter(
+            (row) => row.tier === tier && row.mandatory,
+          );
+          return {
+            tier,
+            total: mandatory.length,
+            approved: mandatory.filter((row) => row.gate_state === 'Approved')
+              .length,
+          };
+        });
 
         return {
           mandatoryGates: snapshotByTier.reduce(

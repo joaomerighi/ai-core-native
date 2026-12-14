@@ -1,0 +1,84 @@
+name: preview
+
+# Ephemeral Neon preview per PR (08.2).
+# Requires a PREVIEW-ONLY Neon project: secret NEON_API_KEY and variable
+# NEON_PREVIEW_PROJECT_ID. Never point it at the production project.
+# The Cloud Run preview stays pending until GCP credentials exist.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'closed' }}
+
+jobs:
+  cleanup-warning:
+    if: github.event.action == 'closed' && vars.NEON_PREVIEW_PROJECT_ID == ''
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "::warning::NEON_PREVIEW_PROJECT_ID is unset; preview branches may leak. Configure it or delete the branch manually."
+
+  neon:
+    # Fork PRs never receive secrets. Skip cleanly when the preview project is unset.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.NEON_PREVIEW_PROJECT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: github.event.action != 'closed'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Install pinned Neon CLI
+        run: npm install --global neon@9.15.4
+      - name: Delete preview branch
+        if: github.event.action == 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_ID: ${{ vars.NEON_PREVIEW_PROJECT_ID }}
+        run: |
+          branch="pr-${{ github.event.pull_request.number }}"
+          if neon branches delete "$branch" --project-id "$PROJECT_ID"; then
+            echo "Deleted $branch."
+          else
+            echo "Nothing deleted: the branch is absent or the API failed (see the error above)."
+          fi
+      - name: Create or reuse preview branch
+        if: github.event.action != 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_ID: ${{ vars.NEON_PREVIEW_PROJECT_ID }}
+        run: |
+          branch="pr-${{ github.event.pull_request.number }}"
+          expires_at="$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)"
+          if neon branches get "$branch" --project-id "$PROJECT_ID" >/dev/null 2>&1; then
+            neon branches set-expiration "$branch" --expires-at "$expires_at" --project-id "$PROJECT_ID"
+          else
+            neon branches create --name "$branch" --no-secrets \
+              --expires-at "$expires_at" --project-id "$PROJECT_ID"
+          fi
+          # Keep the URL out of logs and argv.
+          neon connection-string "$branch" --project-id "$PROJECT_ID" > "$RUNNER_TEMP/db_url"
+          chmod 600 "$RUNNER_TEMP/db_url"
+      - name: Apply pending migrations
+        if: github.event.action != 'closed'
+        run: |
+          docker run --rm \
+            -v "$PWD/db:/db:ro" -v "$RUNNER_TEMP/db_url:/db_url:ro" \
+            -e DATABASE_URL_FILE=/db_url \
+            pgvector/pgvector@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f \
+            bash /db/apply-pending.sh
+      - name: Summary
+        if: github.event.action != 'closed'
+        run: |
+          echo "Neon preview branch \`pr-${{ github.event.pull_request.number }}\` ready; pending migrations applied." >> "$GITHUB_STEP_SUMMARY"
+          echo "Cloud Run preview pending GCP credentials (08.2 gate stays PARTIAL)." >> "$GITHUB_STEP_SUMMARY"
