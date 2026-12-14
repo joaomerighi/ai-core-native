@@ -401,7 +401,9 @@ try {
   });
   assert.equal(roster.status, 200);
   const rosterBody = await roster.json();
-  assert.ok(rosterBody.items.some((item: { id: string }) => item.id === createdBody.id));
+  assert.ok(
+    rosterBody.items.some((item: { id: string }) => item.id === createdBody.id),
+  );
   assert.equal(rosterBody.hasMore, false);
   assert.equal(
     (
