@@ -396,6 +396,23 @@ try {
   assert.deepEqual(race.map((response) => response.status).sort(), [201, 409]);
   pass('concurrent last seat: one 201, one 409');
 
+  const roster = await app.request(`/v1/cohorts/${cohortId}/enrollments`, {
+    headers: auth(third, 'instructor'),
+  });
+  assert.equal(roster.status, 200);
+  const rosterBody = await roster.json();
+  assert.ok(rosterBody.items.some((item: { id: string }) => item.id === createdBody.id));
+  assert.equal(rosterBody.hasMore, false);
+  assert.equal(
+    (
+      await app.request(`/v1/cohorts/${cohortId}/enrollments`, {
+        headers: auth(student),
+      })
+    ).status,
+    403,
+  );
+  pass('staff roster lists the cohort and students are denied');
+
   const oversized = await app.request('/v1/enrollments', {
     method: 'POST',
     headers: { ...auth(student), 'idempotency-key': newId('idem') },

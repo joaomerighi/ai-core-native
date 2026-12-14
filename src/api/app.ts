@@ -7,6 +7,8 @@ import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ZodType } from 'zod';
 import {
+  CohortEnrollmentsResponse,
+  CohortId,
   CreateEnrollmentRequest,
   EnrollmentId,
   type ErrorResponse,
@@ -23,6 +25,7 @@ import {
   assessEvidence,
   createEnrollment,
   issueCertificate,
+  listCohortEnrollments,
   readProgress,
   submitEvidence,
 } from './enrollment-service';
@@ -253,6 +256,34 @@ export function createApp({ store, config, quota }: AppDependencies) {
       c.header('Location', `/v1/enrollments/${result.body.id}`);
     return c.json(result.body, result.status as ContentfulStatusCode);
   });
+
+  app.get(
+    '/v1/cohorts/:cohortId/enrollments',
+    requireScope('enrollment:read'),
+    requireStaff,
+    async (c) => {
+      const cohortId = CohortId.safeParse(c.req.param('cohortId'));
+      if (!cohortId.success)
+        throw new ApiError('COHORT_NOT_FOUND', 'Cohort not found.');
+      const rawLimit = c.req.query('limit') ?? '20';
+      if (!/^[1-9][0-9]{0,2}$/.test(rawLimit) || Number(rawLimit) > 100) {
+        throw new ApiError('VALIDATION_ERROR', 'limit must be 1-100.');
+      }
+      const result = await listCohortEnrollments(store, {
+        cohortId: cohortId.data,
+        limit: Number(rawLimit),
+      });
+      return c.json(
+        CohortEnrollmentsResponse.parse({
+          items: result.items.map((item) => ({
+            ...item,
+            startedAt: item.startedAt,
+          })),
+          hasMore: result.hasMore,
+        }),
+      );
+    },
+  );
 
   app.get(
     '/v1/enrollments/:enrollmentId/progress',

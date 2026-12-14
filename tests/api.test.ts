@@ -256,6 +256,42 @@ describe('enrollment API', () => {
     expect(res.status).toBe(404);
   });
 
+  it('lets staff list a cohort roster with a bounded limit', async () => {
+    const { app, store } = setup();
+    seedEnrollment(store);
+    const listed = await app.request(`/v1/cohorts/${COHORT}/enrollments`, {
+      headers: auth(INSTRUCTOR, 'instructor'),
+    });
+    expect(listed.status).toBe(200);
+    const body = await listed.json();
+    expect(body.items.map((item: { id: string }) => item.id)).toEqual([
+      ENROLLMENT,
+    ]);
+    expect(body.hasMore).toBe(false);
+
+    expect(
+      (
+        await app.request(`/v1/cohorts/${COHORT}/enrollments`, {
+          headers: auth(STUDENT),
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request(`/v1/cohorts/${COHORT}/enrollments?limit=101`, {
+          headers: auth(ADMIN, 'admin'),
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await app.request('/v1/cohorts/not-a-cohort/enrollments', {
+          headers: auth(ADMIN, 'admin'),
+        })
+      ).status,
+    ).toBe(404);
+  });
+
   it('lets an assigned instructor read progress and hides other cohorts', async () => {
     const { app, store } = setup();
     seedEnrollment(store);

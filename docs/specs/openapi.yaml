@@ -302,6 +302,43 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /v1/cohorts/{cohortId}/enrollments:
+    get:
+      operationId: listCohortEnrollments
+      security:
+        - bearerAuth: []
+        - oauth2: [enrollment:read]
+      summary: List the enrollments of a cohort (staff only)
+      description: |
+        Staff-only roster ordered by most recent first. RLS limits the rows to
+        the caller's cohort scope, so an assigned instructor sees only their
+        cohort. `hasMore` signals truncation; refine the limit (1-100).
+      parameters:
+        - $ref: '#/components/parameters/CohortId'
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Bounded roster page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortEnrollmentsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/CohortNotFound'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -322,6 +359,12 @@ components:
             'assessment:write': First-party assessment and gate approval
 
   parameters:
+    CohortId:
+      name: cohortId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/CohortId'
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -493,6 +536,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MissionProgress'
+
+    CohortEnrollmentsResponse:
+      type: object
+      additionalProperties: false
+      required: [items, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Enrollment'
+        hasMore:
+          type: boolean
 
     ProgressResponse:
       type: object

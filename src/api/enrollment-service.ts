@@ -668,3 +668,22 @@ export async function issueCertificate(
     return { status: 201, body };
   });
 }
+
+export interface ListCohortInput {
+  cohortId: string;
+  limit: number;
+}
+
+/** Staff-only roster; RLS restricts rows to the caller's cohort scope. */
+export async function listCohortEnrollments(
+  store: EnrollmentStore,
+  input: ListCohortInput,
+) {
+  const rows = await store.withTransaction((tx) =>
+    tx.listCohortEnrollments(input.cohortId, input.limit + 1),
+  );
+  return {
+    items: rows.slice(0, input.limit),
+    hasMore: rows.length > input.limit,
+  };
+}

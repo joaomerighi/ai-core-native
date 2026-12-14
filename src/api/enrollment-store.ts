@@ -114,6 +114,10 @@ export interface EnrollmentTx {
     enrollmentId: string,
     studentId: UserId | null,
   ): Promise<EnrollmentRecord | null>;
+  listCohortEnrollments(
+    cohortId: string,
+    limit: number,
+  ): Promise<EnrollmentRecord[]>;
   readProgress(enrollmentId: string): Promise<ProgressSnapshot>;
   findOrProvisionUser(input: {
     provider: string;

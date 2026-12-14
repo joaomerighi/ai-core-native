@@ -648,6 +648,18 @@ export class PostgresStore implements EnrollmentStore {
         return row ? toEnrollment(row) : null;
       },
 
+      listCohortEnrollments: async (cohortId, limit) => {
+        // RLS limits these rows to the caller's cohort scope.
+        const result = await client.query<EnrollmentRow>(
+          `SELECT ${SELECT_ENROLLMENT} FROM enrollments
+            WHERE cohort_id = $1
+            ORDER BY started_at DESC, id DESC
+            LIMIT $2`,
+          [cohortId, limit],
+        );
+        return result.rows.map(toEnrollment);
+      },
+
       readProgress: async (enrollmentId) => {
         const enrollment = await client.query<{
           content_version_id: string;

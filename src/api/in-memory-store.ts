@@ -173,6 +173,16 @@ export class InMemoryStore implements EnrollmentStore {
         return record;
       },
 
+      listCohortEnrollments: async (cohortId, limit) =>
+        [...this.enrollments.values()]
+          .filter((record) => record.cohortId === cohortId)
+          .sort(
+            (left, right) =>
+              right.startedAt.localeCompare(left.startedAt) ||
+              right.id.localeCompare(left.id),
+          )
+          .slice(0, limit),
+
       readProgress: async (enrollmentId) =>
         structuredClone(this.progress.get(enrollmentId) ?? EMPTY_PROGRESS),
 
